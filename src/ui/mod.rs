@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-only
+pub mod actions;
+pub mod audio;
+pub mod browse;
+pub mod cards;
+pub mod history;
+pub mod home;
+pub mod lock;
+pub mod playlists;
+pub mod settings;
+pub mod stream;
+pub mod util;
+pub mod videos;
+pub mod widgets;
+pub mod window;
+pub mod you;

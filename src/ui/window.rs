@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The window: navigation, toasts, the app lock and the tabs. Closing it while music plays only
+//! hides it: the music carries on with the media controls on the lock screen.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::glib;
+
+use crate::data::lock;
+
+/// Something to open once ReelCtrl is unlocked.
+#[derive(Clone, Debug)]
+pub enum Pending {
+    Tab(&'static str),
+    /// Files or addresses another app (or the command line) handed over.
+    Open(Vec<String>),
+    /// The "Open a network stream" page (optionally with an address filled in).
+    Stream(Option<String>),
+    NowPlaying,
+    History,
+}
+
+#[derive(Clone)]
+pub struct Window(Rc<Inner>);
+
+struct Inner {
+    win: adw::ApplicationWindow,
+    nav: adw::NavigationView,
+    toasts: adw::ToastOverlay,
+    pending: RefCell<Vec<Pending>>,
+    select_tab: RefCell<Option<Rc<dyn Fn(&str)>>>,
+    away_since: Cell<i64>,
+}
+
+thread_local! {
+    static CURRENT: RefCell<Option<Window>> = const { RefCell::new(None) };
+}
+
+impl Window {
+    pub fn new(app: &adw::Application) -> Self {
+        let nav = adw::NavigationView::new();
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&nav));
+        let win = adw::ApplicationWindow::builder().application(app).title("ReelCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&toasts).build();
+        win.connect_close_request(|w| {
+            lock::left_app();
+            // Music (or a video playing as audio) carries on with the window hidden.
+            if let Some(p) = crate::player::active() {
+                if !p.shows_video() && !p.finished.get() {
+                    w.set_visible(false);
+                    return glib::Propagation::Stop;
+                }
+                p.stop();
+            }
+            CURRENT.with(|c| c.replace(None));
+            glib::Propagation::Proceed
+        });
+        win.connect_is_active_notify(|w| {
+            let Some(me) = Window::current() else { return };
+            if !w.is_active() {
+                lock::left_app();
+                me.0.away_since.set(glib::monotonic_time() / 1_000_000);
+            } else {
+                // Back after a while: files may have come and gone.
+                let away = me.0.away_since.replace(0);
+                if away > 0 && glib::monotonic_time() / 1_000_000 - away > 60 {
+                    crate::media::library::reload();
+                }
+                if lock::needs_unlock() {
+                    me.show_lock();
+                }
+            }
+        });
+        let this = Self(Rc::new(Inner { win, nav, toasts, pending: RefCell::new(vec![]), select_tab: RefCell::new(None), away_since: Cell::new(0) }));
+        CURRENT.with(|c| c.replace(Some(this.clone())));
+        this
+    }
+
+    pub fn current() -> Option<Window> {
+        CURRENT.with(|c| c.borrow().clone())
+    }
+    pub fn present(&self) {
+        self.0.win.set_visible(true);
+        self.0.win.present();
+    }
+    pub fn widget(&self) -> &adw::ApplicationWindow {
+        &self.0.win
+    }
+    pub fn nav(&self) -> &adw::NavigationView {
+        &self.0.nav
+    }
+    pub fn push(&self, p: &adw::NavigationPage) {
+        self.0.nav.push(p);
+    }
+    pub fn toast(&self, t: &str) {
+        let toast = adw::Toast::new(&glib::markup_escape_text(t));
+        toast.set_timeout(4);
+        self.0.toasts.add_toast(toast);
+    }
+    pub fn set_select_tab(&self, f: Rc<dyn Fn(&str)>) {
+        self.0.select_tab.replace(Some(f));
+    }
+    pub fn select_tab(&self, name: &str) {
+        if let Some(h) = self.0.nav.find_page("home") {
+            self.0.nav.pop_to_page(&h);
+        }
+        let f = self.0.select_tab.borrow().clone();
+        if let Some(f) = f {
+            f(name);
+        }
+    }
+
+    pub fn start(&self) {
+        if lock::needs_unlock() {
+            lock::lock();
+        }
+        crate::media::library::reload();
+        self.show_main();
+        if lock::enabled() && lock::is_locked() {
+            self.show_lock();
+        }
+    }
+
+    pub fn show_main(&self) {
+        self.0.select_tab.replace(None);
+        self.0.nav.replace(&[crate::ui::home::page(self)]);
+        self.run_pending();
+    }
+
+    pub fn show_lock(&self) {
+        if self.0.nav.visible_page().and_then(|p| p.tag()).as_deref() == Some("lock") {
+            return;
+        }
+        lock::lock();
+        // Nothing of the app shows while it's locked: sheets and dialogs close, the video player
+        // leaves (music carries on in the background, as with the screen locked).
+        let mut dialog = self.0.win.visible_dialog();
+        while let Some(d) = dialog {
+            d.force_close();
+            dialog = self.0.win.visible_dialog();
+        }
+        crate::media::thumbs::clear();
+        crate::ui::lock::lock_screen(self);
+    }
+
+    /// After unlocking.
+    pub fn unlocked(&self) {
+        self.run_pending();
+    }
+
+    /// Waits for [start].
+    pub fn queue(&self, p: Pending) {
+        self.0.pending.borrow_mut().push(p);
+    }
+
+    pub fn open(&self, p: Pending) {
+        self.0.pending.borrow_mut().push(p);
+        self.run_pending();
+    }
+
+    fn run_pending(&self) {
+        if lock::enabled() && lock::is_locked() {
+            return;
+        }
+        let list = std::mem::take(&mut *self.0.pending.borrow_mut());
+        for p in list {
+            match p {
+                Pending::Tab(t) => self.select_tab(t),
+                Pending::Open(uris) => crate::ui::browse::open_uris(self, uris),
+                Pending::Stream(u) => self.push(&crate::ui::stream::page(self, u.as_deref())),
+                Pending::NowPlaying => {
+                    if crate::player::active().is_some_and(|p| !p.shows_video()) {
+                        crate::player::open_now_playing(self);
+                    }
+                }
+                Pending::History => self.push(&crate::ui::history::page(self)),
+            }
+        }
+    }
+}

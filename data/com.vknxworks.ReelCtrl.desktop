@@ -1,0 +1,42 @@
+[Desktop Entry]
+Type=Application
+Name=ReelCtrl
+GenericName=Media Player
+GenericName[nl]=Mediaspeler
+GenericName[fr]=Lecteur multimédia
+GenericName[de]=Medienwiedergabe
+Comment=Play your videos and music, network streams and shares
+Comment[nl]=Speel je video's en muziek af, en netwerkstreams en -shares
+Comment[fr]=Lisez vos vidéos et votre musique, vos flux et partages réseau
+Comment[de]=Spiele deine Videos und Musik ab, Netzwerkstreams und Freigaben
+Exec=reelctrl %U
+Icon=com.vknxworks.ReelCtrl
+Terminal=false
+Categories=AudioVideo;Audio;Video;Player;GTK;
+Keywords=Video;Movie;Film;Music;Player;Media;Stream;Subtitles;Equalizer;Playlist;VLC;
+MimeType=video/mp4;video/x-m4v;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/avi;video/x-ms-wmv;video/x-ms-asf;video/x-flv;video/3gpp;video/3gpp2;video/ogg;video/x-ogm+ogg;video/mp2t;video/mpeg;video/x-mpeg2;video/vnd.avi;video/x-theora+ogg;video/x-matroska-3d;application/vnd.rn-realmedia;application/mxf;audio/mpeg;audio/mp3;audio/x-mp3;audio/mp4;audio/x-m4a;audio/x-m4b;audio/aac;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/opus;audio/x-wav;audio/wav;audio/x-aiff;audio/x-ms-wma;audio/x-ape;audio/x-wavpack;audio/x-matroska;audio/ac3;audio/vnd.dts;audio/amr;audio/midi;audio/x-mod;audio/webm;audio/x-mpegurl;audio/mpegurl;application/vnd.apple.mpegurl;application/x-mpegurl;audio/x-scpls;x-scheme-handler/rtsp;x-scheme-handler/rtsps;x-scheme-handler/rtmp;x-scheme-handler/mms;
+StartupNotify=true
+DBusActivatable=false
+X-Purism-FormFactor=Workstation;Mobile;
+Actions=stream;audio;history;
+
+[Desktop Action stream]
+Name=Open a network stream
+Name[nl]=Netwerkstream openen
+Name[fr]=Ouvrir un flux réseau
+Name[de]=Netzwerkstream öffnen
+Exec=reelctrl --stream
+
+[Desktop Action audio]
+Name=Music
+Name[nl]=Muziek
+Name[fr]=Musique
+Name[de]=Musik
+Exec=reelctrl --audio
+
+[Desktop Action history]
+Name=History
+Name[nl]=Geschiedenis
+Name[fr]=Historique
+Name[de]=Verlauf
+Exec=reelctrl --history

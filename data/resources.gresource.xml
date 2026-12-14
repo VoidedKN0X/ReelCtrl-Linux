@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/com/vknxworks/ReelCtrl">
+    <file alias="style.css">style.css</file>
+    <file alias="icons/scalable/actions/multimedia-equalizer-symbolic.svg">icons/scalable/actions/multimedia-equalizer-symbolic.svg</file>
+    <file alias="icons/scalable/actions/reelctrl-ab-symbolic.svg">icons/scalable/actions/reelctrl-ab-symbolic.svg</file>
+    <file alias="icons/scalable/actions/reelctrl-backspace-symbolic.svg">icons/scalable/actions/reelctrl-backspace-symbolic.svg</file>
+    <file alias="icons/scalable/actions/reelctrl-bug-symbolic.svg">icons/scalable/actions/reelctrl-bug-symbolic.svg</file>
+    <file alias="icons/scalable/actions/reelctrl-code-symbolic.svg">icons/scalable/actions/reelctrl-code-symbolic.svg</file>
+    <file alias="icons/scalable/actions/reelctrl-download-symbolic.svg">icons/scalable/actions/reelctrl-download-symbolic.svg</file>
+    <file alias="icons/scalable/actions/reelctrl-gavel-symbolic.svg">icons/scalable/actions/reelctrl-gavel-symbolic.svg</file>
+    <file alias="icons/scalable/actions/reelctrl-heart-symbolic.svg">icons/scalable/actions/reelctrl-heart-symbolic.svg</file>
+    <file alias="icons/scalable/actions/reelctrl-phone-symbolic.svg">icons/scalable/actions/reelctrl-phone-symbolic.svg</file>
+    <file alias="icons/scalable/actions/reelctrl-tune-symbolic.svg">icons/scalable/actions/reelctrl-tune-symbolic.svg</file>
+    <file alias="icons/scalable/actions/reelctrl-upload-symbolic.svg">icons/scalable/actions/reelctrl-upload-symbolic.svg</file>
+    <file alias="icons/scalable/actions/tag-symbolic.svg">icons/scalable/actions/tag-symbolic.svg</file>
+  </gresource>
+</gresources>

@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! ReelCtrl for Linux phones: plays your videos and music, network streams and shares, on
+//! GTK4/libadwaita with GStreamer.
+
+mod app;
+mod data;
+mod events;
+mod i18n;
+mod media;
+mod player;
+mod rt;
+mod theme;
+mod ui;
+
+use adw::prelude::*;
+use gtk::{gio, glib};
+
+pub const APP_ID: &str = "com.vknxworks.ReelCtrl";
+
+/// REELCTRL_TEST=1: a separate instance for testing, with its own app id, keyring items and MPRIS
+/// name (point HOME and the XDG folders at a temporary folder too). It never talks to the ReelCtrl
+/// you use.
+pub fn test_mode() -> bool {
+    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *T.get_or_init(|| std::env::var("REELCTRL_TEST").map(|v| !v.is_empty() && v != "0").unwrap_or(false))
+}
+
+pub fn app_id() -> &'static str {
+    if test_mode() { "com.vknxworks.ReelCtrl.Test" } else { APP_ID }
+}
+
+/// More on stderr with REELCTRL_DEBUG=1.
+pub fn debug_on() -> bool {
+    static D: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *D.get_or_init(|| std::env::var_os("REELCTRL_DEBUG").is_some())
+}
+
+const HELP: &str = "Usage: reelctrl [FILE|ADDRESS...] [options]
+
+  FILE|ADDRESS     play videos, music or playlists (M3U, PLS): files, http(s), HLS, DASH,
+                   RTSP, RTMP, and network places such as smb:// or sftp://
+  --videos         open the Videos tab
+  --audio          open the Audio tab
+  --browse         open the Browse tab
+  --playlists      open the Playlists tab
+  --stream [URL]   open \"Open a network stream\" (with URL filled in)
+  --now-playing    open Now playing
+  --history        open History
+";
+
+fn main() -> glib::ExitCode {
+    let _ = rt::rt();
+    let _ = gst::init();
+    gio::resources_register_include!("reelctrl.gresource").expect("bundled resources");
+    let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE | gio::ApplicationFlags::HANDLES_OPEN).build();
+    app.connect_startup(|app| {
+        app::set(app);
+        events::init();
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/ReelCtrl/icons");
+        }
+        let s = data::settings::load();
+        // For checking screens on a device: REELCTRL_THEME=light|dark|black overrides the setting.
+        let theme = std::env::var("REELCTRL_THEME").unwrap_or(s.theme.clone());
+        theme::init("/com/vknxworks/ReelCtrl", &theme, s.wallpaper_colour, s.reduce_transparency);
+        let quit = gio::SimpleAction::new("quit", None);
+        quit.connect_activate(|_, _| {
+            if let Some(p) = player::active() {
+                p.stop();
+            }
+            if let Some(a) = app::get() {
+                a.quit();
+            }
+        });
+        app.add_action(&quit);
+        app.set_accels_for_action("app.quit", &["<Ctrl>q"]);
+    });
+    app.connect_shutdown(|_| {
+        if let Some(p) = player::active() {
+            p.stop();
+        }
+        player::brightness::restore();
+    });
+    app.connect_open(|app, files, _| {
+        let uris: Vec<String> = files.iter().map(|f| f.uri().to_string()).collect();
+        activate(app, vec![ui::window::Pending::Open(uris)]);
+    });
+    app.connect_command_line(|app, cl| {
+        let args: Vec<String> = cl.arguments().iter().skip(1).map(|a| a.to_string_lossy().to_string()).collect();
+        let mut pending = vec![];
+        let mut opens: Vec<String> = vec![];
+        let mut i = 0;
+        while i < args.len() {
+            match args[i].as_str() {
+                "--help" | "-h" => {
+                    cl.print_literal(HELP);
+                    return glib::ExitCode::SUCCESS;
+                }
+                "--videos" => pending.push(ui::window::Pending::Tab("videos")),
+                "--audio" => pending.push(ui::window::Pending::Tab("audio")),
+                "--browse" => pending.push(ui::window::Pending::Tab("browse")),
+                "--playlists" => pending.push(ui::window::Pending::Tab("playlists")),
+                "--now-playing" => pending.push(ui::window::Pending::NowPlaying),
+                "--history" => pending.push(ui::window::Pending::History),
+                "--stream" => {
+                    let url = args.get(i + 1).filter(|a| !a.starts_with("--")).cloned();
+                    if url.is_some() {
+                        i += 1;
+                    }
+                    pending.push(ui::window::Pending::Stream(url));
+                }
+                a if a.starts_with("--") => {}
+                a => {
+                    // Addresses stay as they are; file names become file:// addresses.
+                    if a.contains("://") {
+                        opens.push(a.to_string());
+                    } else {
+                        opens.push(cl.create_file_for_arg(a).uri().to_string());
+                    }
+                }
+            }
+            i += 1;
+        }
+        if !opens.is_empty() {
+            pending.push(ui::window::Pending::Open(opens));
+        }
+        activate(app, pending);
+        glib::ExitCode::SUCCESS
+    });
+    let args: Vec<String> = std::env::args().collect();
+    app.run_with_args(&args)
+}
+
+fn activate(app: &adw::Application, pending: Vec<ui::window::Pending>) {
+    if let Some(w) = ui::window::Window::current() {
+        w.present();
+        for p in pending {
+            w.open(p);
+        }
+        return;
+    }
+    let w = ui::window::Window::new(app);
+    for p in pending {
+        w.queue(p);
+    }
+    // Stays alive while the window is hidden and music plays; quits when nothing keeps it.
+    std::mem::forget(app.hold());
+    w.start();
+    w.present();
+    let a = app.clone();
+    glib::timeout_add_seconds_local(10, move || {
+        let visible = ui::window::Window::current().is_some_and(|w| w.widget().is_visible());
+        if !visible && !player::is_running() {
+            a.quit();
+            return glib::ControlFlow::Break;
+        }
+        glib::ControlFlow::Continue
+    });
+}
+
