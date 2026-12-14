@@ -149,6 +149,8 @@ fn css(dark: bool, black: bool) -> String {
     // fill, accent text and main buttons are the tonal primary, with the on-primary tone on them.
     let accent = t.primary;
     let bg = if black && dark { Rgb(0.0, 0.0, 0.0) } else { t.background };
+    // The page tone under the blurred copy behind the floating bar (nothing see-through blurs in).
+    crate::ui::blurbar::set_backdrop(bg.0, bg.1, bg.2);
     // The fixed parts of the Ctrl palette (CtrlPalettes.BaseDark / BaseLight).
     let (inactive, error, on_error, knob_off, warning) = if dark {
         (rgb(0x7A7E87), rgb(0xFB7185), rgb(0x000000), rgb(0x7A7E87), rgb(0xFFC46B))
