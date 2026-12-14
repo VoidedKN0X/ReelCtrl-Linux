@@ -59,7 +59,7 @@ pub fn p(one: &'static str, other: &'static str, count: i64) -> String {
 /// The UI language: "en", "nl", "fr" or "de" (REELCTRL_LANG overrides it for checks on a device).
 pub fn lang() -> &'static str {
     static L: OnceLock<&'static str> = OnceLock::new();
-    L.get_or_init(|| match std::env::var("REELCTRL_LANG").as_deref() {
+    L.get_or_init(|| match hook!("REELCTRL_LANG").as_deref() {
         Ok("nl") => "nl",
         Ok("fr") => "fr",
         Ok("de") => "de",

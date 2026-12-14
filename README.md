@@ -57,8 +57,9 @@ places you open. English, Dutch, French and German, following the phone's langua
 - The engine is JellyCtrl's: state changes and seeks on its own thread (never the window's), the phone's
   **hardware decoder** for H.264 and HEVC with a **software fallback** (when a hardware decoder fails or
   gets stuck, the same spot plays again in software), a 30 s buffer for streams, and a **watchdog** that
-  never leaves an endless spinner. A technical log (no names, addresses or titles) is kept in
-  `~/.local/state/reelctrl/playback.log`.
+  never leaves an endless spinner. With **Save playback diagnostics** on (Settings, off by default) a
+  small technical log (no names, addresses or titles) is kept in `~/.local/state/reelctrl/playback.log`
+  to attach to a bug report.
 
 **Streams, network shares, files**
 - **Open a network stream**: http and https files, **HLS** (.m3u8) and **DASH** (.mpd), **RTSP** and
@@ -102,36 +103,9 @@ sh install.sh
 Optional: `gvfs-smb`, `gvfs-dav`, `gvfs-nfs` for network places, `fprintd` for fingerprint unlock.
 `install.sh` installs into `~/.local` (no root) and never stops a ReelCtrl that's running.
 
-## Build
+## Building
 
-Cross-compiled on a PC for `aarch64-unknown-linux-musl` against an Alpine sysroot (never built on the phone):
-
-```sh
-sh scripts/make-sysroot.sh            # once: ~/.cache/chatctrl-linux/sysroot-aarch64
-sh scripts/build-phone.sh --release   # target/aarch64-unknown-linux-musl/release/reelctrl
-sh scripts/make-release.sh            # the release tarball
-PHONE=user@phone sh scripts/install-phone.sh
-cargo test                            # on the PC
-```
-
-`python3 -I scripts/i18n.py` builds the translation tables from `data/i18n/manual-*.json` (0 missing),
-`python3 -I scripts/make-icon.py data/icons/com.vknxworks.ReelCtrl.png` draws the app icon and
-`sh scripts/gresource.sh` lists the bundled CSS and icons.
-
-**Testing**: `REELCTRL_TEST=1` runs a separate instance (`com.vknxworks.ReelCtrl.Test`, its own keyring
-items and MPRIS name `org.mpris.MediaPlayer2.reelctrl.test`); point `HOME` and the `XDG_*` folders at a
-temporary folder too. `REELCTRL_TAB=videos|audio|browse|playlists` and `REELCTRL_PAGE=` (several steps
-with commas: `you`, `settings`, `settings:middle`, `settings:end`, `folders`, `history`, `stream`,
-`equalizer`, `nowplaying`, `queue`, `back`, `tab:<name>`, `album:<n>`, `playlist:<n>`, `info:<n>`,
-`browse:<folder>`, `play:<n>`, `song:<n>`, `lockon`, `lockoff`) open screens; `REELCTRL_PLAYER_SHEET=
-tracks|options|chapters|info|lock`, `REELCTRL_PIN`, `REELCTRL_LANG`, `REELCTRL_THEME`; in a test instance
-`REELCTRL_TEST_DO="6:speed=1.5,8:screenshot,10:state"` runs player actions (speed, audio, sub, subdelay,
-audiodelay, ab, sleep, sleepend, aspect, seek, next, prev, pause, play, repeat, shuffle, eq, volume,
-brightness, audioonly, video, stop) and prints the player's state, `REELCTRL_TEST_SEEKS` and
-`REELCTRL_TEST_HANG` exercise seeking and the watchdog, `REELCTRL_HW_DECODE=0` decodes in software.
-Tested with synthetic media made with ffmpeg (H.264, HEVC with two audio tracks and two subtitle tracks
-and chapters, VP9 with external SRT/VTT, AV1, MPEG-2, tagged MP3/FLAC/Opus/Vorbis/AAC with and without
-covers, HLS and DASH from a local server).
+See [DEVELOPMENT.md](DEVELOPMENT.md) for building from source.
 
 ## Licence
 
@@ -152,5 +126,4 @@ backlight is the whole screen's, so ReelCtrl sets it through logind and puts it 
 player. **Hiding from screenshots and recent apps** and **Android's per-app language** don't exist on
 Wayland/Phosh; ReelCtrl follows the phone's language. **Themed (monochrome) launcher icons** don't exist
 in Phosh. **Wallpaper colours**: Phosh offers one accent colour rather than a palette taken from the
-wallpaper, so "Colour from wallpaper" works the tones out from that accent. **The blur under the tab
-bar**: GTK can't blur what lies under a widget, so the bar is see-through without the blur.
+wallpaper, so "Colour from wallpaper" works the tones out from that accent.

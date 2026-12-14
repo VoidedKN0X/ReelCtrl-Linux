@@ -15,21 +15,21 @@ fn ensure(p: PathBuf) -> PathBuf {
 
 /// Private app storage.
 pub fn files_dir() -> PathBuf {
-    if let Ok(d) = std::env::var("REELCTRL_DATA") {
+    if let Ok(d) = hook!("REELCTRL_DATA") {
         return ensure(PathBuf::from(d));
     }
     ensure(gtk::glib::user_data_dir().join("reelctrl"))
 }
 
 pub fn cache_dir() -> PathBuf {
-    if let Ok(d) = std::env::var("REELCTRL_DATA") {
+    if let Ok(d) = hook!("REELCTRL_DATA") {
         return ensure(PathBuf::from(d).join("cache"));
     }
     ensure(gtk::glib::user_cache_dir().join("reelctrl"))
 }
 
 pub fn config_dir() -> PathBuf {
-    if let Ok(d) = std::env::var("REELCTRL_DATA") {
+    if let Ok(d) = hook!("REELCTRL_DATA") {
         return ensure(PathBuf::from(d).join("config"));
     }
     ensure(gtk::glib::user_config_dir().join("reelctrl"))

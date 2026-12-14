@@ -159,7 +159,7 @@ pub fn show(p: &Rc<Player>) {
         });
     }
     // For checking on a device: REELCTRL_PLAYER_SHEET=tracks|options|chapters|info|eq opens that after 5 s.
-    if let Ok(which) = std::env::var("REELCTRL_PLAYER_SHEET") {
+    if let Ok(which) = hook!("REELCTRL_PLAYER_SHEET") {
         unsafe { std::env::remove_var("REELCTRL_PLAYER_SHEET") };
         glib::timeout_add_local_once(std::time::Duration::from_secs(5), move || {
             if let Some(p) = super::active() {

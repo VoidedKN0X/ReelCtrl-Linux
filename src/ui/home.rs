@@ -125,10 +125,33 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
     overlay.add_overlay(&mini);
-    overlay.add_overlay(&bar);
+    // It floats over the page with the page blurred behind it (blurbar.rs, Android's bar blur).
+    let bar_blur = crate::ui::blurbar::BlurBar::new(&bar, &stack, 999.0, false);
+    bar_blur.set_halign(gtk::Align::Center);
+    bar_blur.set_valign(gtk::Align::End);
+    overlay.add_overlay(&bar_blur);
+    // Nothing is focused when a tab opens, so no text field opens the keyboard by itself.
+    {
+        let unfocus = |st: &adw::ViewStack| {
+            if let Some(root) = st.root() {
+                root.set_focus(None::<&gtk::Widget>);
+            }
+        };
+        stack.connect_visible_child_notify(unfocus);
+        // After the window has picked its first focus.
+        stack.connect_map(move |st| {
+            let st = st.clone();
+            gtk::glib::idle_add_local_once(move || unfocus(&st));
+        });
+    }
+    // REELCTRL_TEST_FRAMES=12: after 12 s, scrolls the visible list for 4 s and prints the frame times.
+    #[cfg(feature = "testhooks")]
+    if crate::test_mode() {
+        crate::ui::frametest::schedule(&stack, "REELCTRL_TEST_FRAMES");
+    }
     // Tablets and landscape: the tabs move to the header.
     let wide = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MinWidth, 700.0, adw::LengthUnit::Sp));
-    wide.add_setter(&bar, "visible", Some(&false.to_value()));
+    wide.add_setter(&bar_blur, "visible", Some(&false.to_value()));
     wide.add_setter(&mini, "margin-bottom", Some(&20.to_value()));
     for h in &headers {
         let top = adw::ViewSwitcher::builder().stack(&stack).policy(adw::ViewSwitcherPolicy::Wide).visible(false).build();
@@ -142,10 +165,10 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         win.set_select_tab(Rc::new(move |name: &str| s.set_visible_child_name(name)));
     }
     // For checking screens on a device: REELCTRL_TAB=audio, REELCTRL_PAGE=you|settings|…
-    if let Ok(tab) = std::env::var("REELCTRL_TAB") {
+    if let Ok(tab) = hook!("REELCTRL_TAB") {
         stack.set_visible_child_name(&tab);
     }
-    if let Ok(p) = std::env::var("REELCTRL_PAGE") {
+    if let Ok(p) = hook!("REELCTRL_PAGE") {
         unsafe { std::env::remove_var("REELCTRL_PAGE") };
         let w = win.clone();
         gtk::glib::timeout_add_local(std::time::Duration::from_millis(1500), move || {

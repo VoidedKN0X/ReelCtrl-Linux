@@ -477,9 +477,9 @@ pub fn parse_time(s: &str) -> Option<i64> {
     }
     let mut total = 0i64;
     for p in &parts {
-        total = total * 60 + p.trim().parse::<i64>().ok()?;
+        total = total.checked_mul(60)?.checked_add(p.trim().parse::<i64>().ok()?)?;
     }
-    Some(total * 1000)
+    total.checked_mul(1000)
 }
 
 pub fn chapters_sheet(p: &Rc<Player>) {

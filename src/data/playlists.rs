@@ -168,7 +168,7 @@ pub fn parse_playlist(text: &str, base: Option<&str>) -> (Option<String>, Vec<En
             } else if let Some(n) = num("title") {
                 files.entry(n).or_default().title = v.trim().to_string();
             } else if let Some(n) = num("length") {
-                files.entry(n).or_default().duration_ms = v.trim().parse::<i64>().map(|s| s.max(0) * 1000).unwrap_or(0);
+                files.entry(n).or_default().duration_ms = v.trim().parse::<i64>().map(|s| s.max(0).saturating_mul(1000)).unwrap_or(0);
             }
         }
         out = files.into_values().filter(|e| !e.uri.is_empty()).collect();
@@ -188,7 +188,7 @@ pub fn parse_playlist(text: &str, base: Option<&str>) -> (Option<String>, Vec<En
             } else if !l.starts_with('#') {
                 let uri = resolve(l);
                 let (len, title) = pending.take().unwrap_or((-1, String::new()));
-                out.push(Entry { uri, title, artist: None, duration_ms: if len > 0 { len * 1000 } else { 0 } });
+                out.push(Entry { uri, title, artist: None, duration_ms: if len > 0 { len.saturating_mul(1000) } else { 0 } });
             }
         }
     }
@@ -222,5 +222,23 @@ mod tests {
         let (_, pls) = parse_playlist("[playlist]\nFile1=http://x/s\nTitle1=Stream\nLength1=-1\nNumberOfEntries=1\n", None);
         assert_eq!(pls[0].title, "Stream");
         assert_eq!(pls[0].uri, "http://x/s");
+    }
+
+    /// Broken and hostile playlist files: a list (maybe empty), never a panic.
+    #[test]
+    fn hostile_playlists_never_panic() {
+        for text in [
+            "",
+            "\u{feff}",
+            "#EXTM3U\n#EXTINF:99999999999999999999,x\nfile.mp3\n#EXTINF:9223372036854775807,Big\nb.mp3",
+            "[playlist]\nFile1=a.mp3\nLength1=9223372036854775807\nFile99999999999=b\nTitle1= - \nFile2=",
+            "#EXTINF:\n#EXTINF:,\n \n%%%\n../../x\n/abs/path é.mp3\nhttp://h/\u{1F600}",
+            "[playlist]\n=\n==\nfile=\nFileX=y",
+        ] {
+            let _ = parse_playlist(text, Some("file:///m/"));
+            let _ = parse_playlist(text, None);
+        }
+        let (_, e) = parse_playlist("[playlist]\nFile1=a.mp3\nLength1=9223372036854775807", None);
+        assert_eq!(e[0].duration_ms, i64::MAX);
     }
 }

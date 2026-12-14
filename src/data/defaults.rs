@@ -46,7 +46,7 @@ mod tests {
     /// folder (REELCTRL_TEST_LIB runs, which keep their environment to themselves).
     #[test]
     fn becomes_default() {
-        if std::env::var("REELCTRL_TEST_LIB").is_err() {
+        if hook!("REELCTRL_TEST_LIB").is_err() {
             return;
         }
         let d = std::env::temp_dir().join(format!("reelctrl-mime-{}", std::process::id()));

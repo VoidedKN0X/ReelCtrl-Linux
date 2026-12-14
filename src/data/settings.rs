@@ -59,6 +59,8 @@ pub struct Settings {
     /// Leaving the video player: false stops, true carries on as audio in the background.
     pub background_video: bool,
     pub hardware_decoding: bool,
+    /// A small technical playback log in ~/.local/state/reelctrl (for bug reports); off by default.
+    pub playback_diagnostics: bool,
     pub keep_screen_on: bool,
     // Gestures
     pub seek_step: u32,
@@ -111,6 +113,7 @@ impl Default for Settings {
             autoplay_next: true,
             background_video: false,
             hardware_decoding: true,
+            playback_diagnostics: false,
             keep_screen_on: true,
             seek_step: 10,
             gesture_volume: true,

@@ -2,6 +2,38 @@
 //! ReelCtrl for Linux phones: plays your videos and music, network streams and shares, on
 //! GTK4/libadwaita with GStreamer.
 
+
+/// Test and measuring hooks (environment variables) exist only in builds with the `testhooks`
+/// feature; in a normal build they read as unset and their names aren't in the program.
+#[cfg(feature = "testhooks")]
+macro_rules! hook {
+    ($n:expr) => {
+        std::env::var($n)
+    };
+}
+#[cfg(not(feature = "testhooks"))]
+macro_rules! hook {
+    ($n:expr) => {{
+        let _ = &$n;
+        Err::<String, std::env::VarError>(std::env::VarError::NotPresent)
+    }};
+}
+#[cfg(feature = "testhooks")]
+#[allow(unused_macros)]
+macro_rules! hook_os {
+    ($n:expr) => {
+        std::env::var_os($n)
+    };
+}
+#[cfg(not(feature = "testhooks"))]
+#[allow(unused_macros)]
+macro_rules! hook_os {
+    ($n:expr) => {{
+        let _ = &$n;
+        None::<std::ffi::OsString>
+    }};
+}
+
 mod app;
 mod data;
 mod events;
@@ -12,6 +44,7 @@ mod rt;
 mod theme;
 mod ui;
 
+
 use adw::prelude::*;
 use gtk::{gio, glib};
 
@@ -21,8 +54,11 @@ pub const APP_ID: &str = "com.vknxworks.ReelCtrl";
 /// name (point HOME and the XDG folders at a temporary folder too). It never talks to the ReelCtrl
 /// you use.
 pub fn test_mode() -> bool {
+    if !cfg!(feature = "testhooks") {
+        return false;
+    }
     static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *T.get_or_init(|| std::env::var("REELCTRL_TEST").map(|v| !v.is_empty() && v != "0").unwrap_or(false))
+    *T.get_or_init(|| hook!("REELCTRL_TEST").map(|v| !v.is_empty() && v != "0").unwrap_or(false))
 }
 
 pub fn app_id() -> &'static str {
@@ -31,8 +67,11 @@ pub fn app_id() -> &'static str {
 
 /// More on stderr with REELCTRL_DEBUG=1.
 pub fn debug_on() -> bool {
+    if !cfg!(feature = "testhooks") {
+        return false;
+    }
     static D: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *D.get_or_init(|| std::env::var_os("REELCTRL_DEBUG").is_some())
+    *D.get_or_init(|| hook_os!("REELCTRL_DEBUG").is_some())
 }
 
 const HELP: &str = "Usage: reelctrl [FILE|ADDRESS...] [options]
@@ -61,7 +100,7 @@ fn main() -> glib::ExitCode {
         }
         let s = data::settings::load();
         // For checking screens on a device: REELCTRL_THEME=light|dark|black overrides the setting.
-        let theme = std::env::var("REELCTRL_THEME").unwrap_or(s.theme.clone());
+        let theme = hook!("REELCTRL_THEME").unwrap_or(s.theme.clone());
         theme::init("/com/vknxworks/ReelCtrl", &theme, s.wallpaper_colour, s.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         quit.connect_activate(|_, _| {

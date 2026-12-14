@@ -3,6 +3,7 @@
 //! what is playing.
 //! Listeners live as long as their widget; worker threads send through [`send`].
 use std::cell::RefCell;
+use std::rc::Rc;
 
 use gtk::glib;
 use gtk::prelude::*;
@@ -46,9 +47,33 @@ pub fn send(e: Event) {
     let _ = channel().0.try_send(e);
 }
 
-/// [f] runs on every [e] while [w] is alive (main thread).
+/// [f] runs on every [e] while [w] is alive and on screen somewhere (main thread).
+///
+/// Listeners usually hold their screen (the closure keeps the widgets it fills), so a closed screen
+/// would never be freed: when [w] loses its parent (its page was closed) and doesn't get one back
+/// right away, the listener lets go of [f] at once.
 pub fn on(e: Event, w: &impl IsA<gtk::Widget>, f: impl Fn() + 'static) {
     let weak = w.downgrade();
+    let slot: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(Some(Rc::new(f))));
+    let s2 = slot.clone();
+    // Watched from the next main-loop turn on: being put into its first parent isn't a change
+    // (and a notify::parent handler running inside that first set_parent crashed GTK).
+    let w0 = w.upcast_ref::<gtk::Widget>().downgrade();
+    gtk::glib::idle_add_local_once(move || {
+        let Some(w0) = w0.upgrade() else { return };
+        w0.connect_notify_local(Some("parent"), move |w, _| {
+            if w.parent().is_some() {
+                return;
+            }
+            // Moved to another container in the same go: keep it.
+            let (weak, s3) = (w.downgrade(), s2.clone());
+            glib::idle_add_local_once(move || {
+                if weak.upgrade().is_none_or(|w| w.parent().is_none() && !w.is::<gtk::Root>()) {
+                    s3.borrow_mut().take();
+                }
+            });
+        });
+    });
     LISTENERS.with(|l| {
         l.borrow_mut().push((
             e,
@@ -56,6 +81,8 @@ pub fn on(e: Event, w: &impl IsA<gtk::Widget>, f: impl Fn() + 'static) {
                 if weak.upgrade().is_none() {
                     return false;
                 }
+                // No borrow is held while it runs (it may close its own screen).
+                let Some(f) = slot.borrow().clone() else { return false };
                 f();
                 true
             }),

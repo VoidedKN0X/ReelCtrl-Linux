@@ -127,7 +127,7 @@ mod tests {
     /// Reads the synthetic test media (REELCTRL_TEST_MEDIA=folder with Music/ and Videos/).
     #[test]
     fn reads_tags() {
-        let Ok(dir) = std::env::var("REELCTRL_TEST_MEDIA") else { return };
+        let Ok(dir) = hook!("REELCTRL_TEST_MEDIA") else { return };
         let d = PathBuf::from(dir);
         unsafe { std::env::set_var("REELCTRL_DATA", std::env::temp_dir().join(format!("reelctrl-meta-{}", std::process::id()))) };
         let m = read(&d.join("Music/Aurora Ensemble/First Light/01 Dawn.mp3"), true).unwrap();

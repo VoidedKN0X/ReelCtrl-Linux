@@ -323,7 +323,7 @@ pub fn follow(owner: &impl IsA<gtk::Widget>, f: Rc<dyn Fn()>) {
 impl Player {
     fn new() -> Option<Rc<Player>> {
         let s = settings::load();
-        let hw = s.hardware_decoding && std::env::var("REELCTRL_HW_DECODE").map(|v| v != "0").unwrap_or(true);
+        let hw = s.hardware_decoding && hook!("REELCTRL_HW_DECODE").map(|v| v != "0").unwrap_or(true);
         let engine = match Engine::new(hw) {
             Ok(e) => e,
             Err(e) => {
@@ -384,7 +384,7 @@ impl Player {
         if !crate::test_mode() {
             return;
         }
-        for (secs, ms) in std::env::var("REELCTRL_TEST_SEEKS").unwrap_or_default().split(',').filter_map(|s| s.split_once(':')).filter_map(|(a, b)| Some((a.parse::<u64>().ok()?, b.parse::<i64>().ok()?))) {
+        for (secs, ms) in hook!("REELCTRL_TEST_SEEKS").unwrap_or_default().split(',').filter_map(|s| s.split_once(':')).filter_map(|(a, b)| Some((a.parse::<u64>().ok()?, b.parse::<i64>().ok()?))) {
             let w = Rc::downgrade(self);
             glib::timeout_add_local_once(std::time::Duration::from_secs(secs), move || {
                 if let Some(p) = w.upgrade() {
@@ -394,14 +394,14 @@ impl Player {
         }
         // REELCTRL_TEST_DO="6:screenshot,8:speed=1.5,10:state": player actions at given seconds,
         // for checking features on a device without touching the screen.
-        for (secs, action) in std::env::var("REELCTRL_TEST_DO").unwrap_or_default().split(',').filter_map(|s| s.split_once(':')).filter_map(|(a, b)| Some((a.parse::<u64>().ok()?, b.to_string()))) {
+        for (secs, action) in hook!("REELCTRL_TEST_DO").unwrap_or_default().split(',').filter_map(|s| s.split_once(':')).filter_map(|(a, b)| Some((a.parse::<u64>().ok()?, b.to_string()))) {
             glib::timeout_add_local_once(std::time::Duration::from_secs(secs), move || {
                 if let Some(p) = active() {
                     p.test_action(&action);
                 }
             });
         }
-        if let Some(secs) = std::env::var("REELCTRL_TEST_HANG").ok().and_then(|v| v.parse::<u64>().ok()) {
+        if let Some(secs) = hook!("REELCTRL_TEST_HANG").ok().and_then(|v| v.parse::<u64>().ok()) {
             let w = Rc::downgrade(self);
             glib::timeout_add_local_once(std::time::Duration::from_secs(secs), move || {
                 if let Some(p) = w.upgrade() {
@@ -751,10 +751,10 @@ impl Player {
             if from >= q.len() || to >= q.len() || from == to {
                 return;
             }
-            let current = q[self.index.get()].key;
+            let current = q.get(self.index.get()).map(|x| x.key);
             let e = q.remove(from);
             q.insert(to, e);
-            self.index.set(q.iter().position(|x| x.key == current).unwrap_or(0));
+            self.index.set(current.and_then(|k| q.iter().position(|x| x.key == k)).unwrap_or(0));
         }
         self.update_next();
         self.changed();
@@ -764,7 +764,7 @@ impl Player {
         if on == self.shuffled() || self.queue.borrow().is_empty() {
             return;
         }
-        let current = self.queue.borrow()[self.index.get()].clone();
+        let Some(current) = self.current() else { return };
         if on {
             use rand::seq::SliceRandom;
             let q = self.queue.borrow().clone();
