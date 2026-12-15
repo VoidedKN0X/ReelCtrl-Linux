@@ -253,5 +253,5 @@ pub fn folder_page(win: &Window, folder: &PathBuf) -> adw::NavigationPage {
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&BackBar::new(&name, None).hb);
     tv.set_content(Some(&scrolled(&content)));
-    adw::NavigationPage::builder().title(&name).tag("video-folder").child(&tv).build()
+    adw::NavigationPage::builder().title(&name).child(&tv).build()
 }

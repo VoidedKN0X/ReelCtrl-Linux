@@ -270,7 +270,7 @@ pub fn folder_page(win: &Window, uri: &str, title: &str) -> adw::NavigationPage 
     }
     tv.add_top_bar(&bar.hb);
     tv.set_content(Some(&scrolled(&content)));
-    adw::NavigationPage::builder().title(title).tag("browse-folder").child(&tv).build()
+    adw::NavigationPage::builder().title(title).child(&tv).build()
 }
 
 /// Lists a folder off the main loop (network places can be slow).

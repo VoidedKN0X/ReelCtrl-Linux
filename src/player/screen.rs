@@ -375,7 +375,7 @@ fn build(p: &Rc<Player>) -> Ui {
     error.append(&inner);
     root.add_overlay(&error);
 
-    let page = adw::NavigationPage::builder().title(t("Player")).tag("player").child(&root).build();
+    let page = adw::NavigationPage::builder().title(t("Player")).child(&root).build();
     page.add_css_class("player-page");
 
     let ui = Ui {
