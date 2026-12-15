@@ -101,6 +101,11 @@ fn main() -> glib::ExitCode {
         let s = data::settings::load();
         // For checking screens on a device: REELCTRL_THEME=light|dark|black overrides the setting.
         let theme = hook!("REELCTRL_THEME").unwrap_or(s.theme.clone());
+        // Test hook: CTRL_FONT_SCALE=1.25 scales every text like the phone's text size setting.
+        #[cfg(feature = "testhooks")]
+        if let (Some(s), Some(st)) = (hook!("CTRL_FONT_SCALE").ok().and_then(|v| v.parse::<f64>().ok()), gtk::Settings::default()) {
+            st.set_gtk_xft_dpi((96.0 * 1024.0 * s) as i32);
+        }
         theme::init("/com/vknxworks/ReelCtrl", &theme, s.wallpaper_colour, s.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         quit.connect_activate(|_, _| {

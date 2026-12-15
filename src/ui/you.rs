@@ -114,6 +114,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let i = icon("reelctrl-phone-symbolic", 30, &[]);
     i.set_hexpand(true);
     tile.append(&i);
+    // A 68 square: the spare width goes to the name, not the tile.
+    tile.set_hexpand(false);
     card.append(&tile);
     let who = vbox(4);
     who.set_valign(gtk::Align::Center);
