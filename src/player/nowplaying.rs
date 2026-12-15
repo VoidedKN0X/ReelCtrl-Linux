@@ -127,10 +127,10 @@ pub fn mini_player(win: &Window) -> gtk::Widget {
 
 /// The Now playing screen.
 pub fn open_now_playing(win: &Window) {
-    if win.nav().find_page("now-playing").is_some() {
-        if let Some(pg) = win.nav().find_page("now-playing") {
-            win.nav().pop_to_page(&pg);
-        }
+    // Open already: back to it. (find_page also finds one still leaving, which can't be shown again.)
+    let stack = win.nav().navigation_stack();
+    if let Some(pg) = stack.iter::<adw::NavigationPage>().flatten().find(|p| p.tag().as_deref() == Some("now-playing")) {
+        win.nav().pop_to_page(&pg);
         return;
     }
     if super::active().is_none() {

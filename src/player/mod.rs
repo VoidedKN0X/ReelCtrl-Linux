@@ -124,7 +124,9 @@ pub struct Notice {
     pub start_over: bool,
 }
 
-type Listener = (glib::WeakRef<gtk::Widget>, Rc<dyn Fn()>);
+/// A screen's listener: emptied when its screen closes (events::while_shown), so the player, which
+/// outlives screens, doesn't keep every screen that ever followed it.
+type Listener = (glib::WeakRef<gtk::Widget>, Rc<RefCell<Option<Rc<dyn Fn()>>>>);
 
 pub struct Player {
     engine: RefCell<Rc<Engine>>,
@@ -496,14 +498,16 @@ impl Player {
 
     /// Calls `f` after every change while `owner` is alive (and twice a second while playing).
     pub fn watch(&self, owner: &impl IsA<gtk::Widget>, f: impl Fn() + 'static) {
-        self.listeners.borrow_mut().push((owner.upcast_ref::<gtk::Widget>().downgrade(), Rc::new(f)));
+        let owner = owner.upcast_ref::<gtk::Widget>();
+        let slot = crate::events::while_shown(owner, Rc::new(f) as Rc<dyn Fn()>);
+        self.listeners.borrow_mut().push((owner.downgrade(), slot));
     }
 
     pub fn changed(&self) {
         let list: Vec<Rc<dyn Fn()>> = {
             let mut l = self.listeners.borrow_mut();
-            l.retain(|(w, _)| w.upgrade().is_some());
-            l.iter().map(|(_, f)| f.clone()).collect()
+            l.retain(|(w, f)| w.upgrade().is_some() && f.borrow().is_some());
+            l.iter().filter_map(|(_, f)| f.borrow().clone()).collect()
         };
         for f in list {
             f();

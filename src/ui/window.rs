@@ -73,6 +73,8 @@ impl Window {
                 }
             }
         });
+        // Closed screens are freed (release.rs).
+        crate::ui::release::watch(&win, &nav);
         let this = Self(Rc::new(Inner { win, nav, toasts, pending: RefCell::new(vec![]), select_tab: RefCell::new(None), away_since: Cell::new(0) }));
         CURRENT.with(|c| c.replace(Some(this.clone())));
         this
@@ -92,7 +94,7 @@ impl Window {
         &self.0.nav
     }
     pub fn push(&self, p: &adw::NavigationPage) {
-        self.0.nav.push(p);
+        push_when_free(&self.0.nav, p.clone(), 0);
     }
     pub fn toast(&self, t: &str) {
         let toast = adw::Toast::new(&glib::markup_escape_text(t));
@@ -125,7 +127,12 @@ impl Window {
 
     pub fn show_main(&self) {
         self.0.select_tab.replace(None);
+        // The screens it replaces are freed (release.rs), like closed ones.
+        let old: Vec<gtk::Widget> = self.0.nav.navigation_stack().iter::<gtk::Widget>().flatten().collect();
         self.0.nav.replace(&[crate::ui::home::page(self)]);
+        for p in old {
+            crate::ui::release::removed(&p);
+        }
         self.run_pending();
     }
 
@@ -176,6 +183,28 @@ impl Window {
                     }
                 }
                 Pending::History => self.push(&crate::ui::history::page(self)),
+            }
+        }
+    }
+}
+
+/// Pushes `p`, or, while a page with its tag is still leaving (the screen was closed and opened again
+/// during the back transition), once that one has gone. AdwNavigationView refuses a second page with
+/// the same tag: the screen didn't open.
+fn push_when_free(nav: &adw::NavigationView, p: adw::NavigationPage, tries: u32) {
+    let old = p.tag().and_then(|t| nav.find_page(&t));
+    match old {
+        None => nav.push(&p),
+        Some(old) if old == p => {}
+        Some(old) => {
+            let in_stack = (0..nav.navigation_stack().n_items()).any(|i| nav.navigation_stack().item(i).as_ref() == Some(old.upcast_ref()));
+            if in_stack || tries >= 20 {
+                // Still open (or never leaving): this one without the tag.
+                p.set_tag(None);
+                nav.push(&p);
+            } else {
+                let nav = nav.clone();
+                gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(50), move || push_when_free(&nav, p, tries + 1));
             }
         }
     }

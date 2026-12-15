@@ -60,7 +60,8 @@ fn floating_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'s
     for (name, title, icon_name) in tabs {
         let img = gtk::Image::from_icon_name(icon_name);
         img.set_pixel_size(20);
-        let label = gtk::Label::builder().label(*title).css_classes(["ctrl-tab-label"]).build();
+        // Can shrink: at large text the pill with "Afspeellijsten" was wider than the window (469 px in 372).
+        let label = gtk::Label::builder().label(*title).ellipsize(gtk::pango::EllipsizeMode::End).width_chars(4).css_classes(["ctrl-tab-label"]).build();
         let inner = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         inner.set_halign(gtk::Align::Center);
         inner.append(&img);
@@ -183,6 +184,16 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             }
             gtk::glib::ControlFlow::Break
         });
+    }
+    // REELCTRL_TEST_SOAK=<secs> (test builds): every few seconds the next tab, screen or playback, for long runs.
+    #[cfg(feature = "testhooks")]
+    {
+        let mut steps: Vec<crate::ui::soak::Step> = vec![];
+        for t in ["tab:videos", "play:0", "tab:audio", "song:0", "nowplaying", "queue", "album:0", "tab:browse", "tab:playlists", "playlist:0", "info:0", "you", "settings", "settings:end", "folders", "history", "stream", "equalizer", "play:1", "song:1"] {
+            let w = win.clone();
+            steps.push((t, Rc::new(move || crate::ui::you::open_named(&w, t))));
+        }
+        crate::ui::soak::start(win.widget(), "REELCTRL_TEST_SOAK", "REELCTRL_TEST_FONT", steps);
     }
     adw::NavigationPage::builder().title("ReelCtrl").tag("home").child(&overlay).build()
 }

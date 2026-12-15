@@ -106,9 +106,22 @@ pub fn show(p: &Rc<Player>) {
     UI.with(|u| u.replace(Some(ui.clone())));
     // Leaving by Back (or a swipe): carries on as audio or stops.
     {
-        let pg = ui.page.clone();
-        win.nav().connect_popped(move |_, popped| {
+        // Weak, and gone once this screen is: the navigation view lives as long as the window, a
+        // handler holding the page would keep every player screen ever opened.
+        let pg = ui.page.downgrade();
+        let id: Rc<RefCell<Option<gtk::glib::SignalHandlerId>>> = Rc::default();
+        let id2 = id.clone();
+        let h = win.nav().connect_popped(move |nav, popped| {
+            let Some(pg) = pg.upgrade() else {
+                if let Some(id) = id2.take() {
+                    nav.disconnect(id);
+                }
+                return;
+            };
             if popped == &pg {
+                if let Some(id) = id2.take() {
+                    nav.disconnect(id);
+                }
                 let mine = cur().is_some_and(|u| u.page == pg);
                 if mine {
                     UI.with(|u| u.replace(None));
@@ -119,6 +132,7 @@ pub fn show(p: &Rc<Player>) {
                 }
             }
         });
+        id.replace(Some(h));
     }
     // Covered (the lock screen, a page on top): pauses; back on top: full screen again.
     {

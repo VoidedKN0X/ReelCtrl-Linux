@@ -105,3 +105,32 @@ pub fn emit(e: Event) {
         *cur = kept;
     });
 }
+
+/// Keeps `f` (a listener that usually holds widgets of its screen) only while `owner` is shown: once
+/// `owner` loses its parent for good or its screen is freed (release.rs), the returned slot is
+/// emptied, so a long-lived list holding the slot doesn't keep the closed screen.
+pub fn while_shown<F: ?Sized + 'static>(owner: &gtk::Widget, f: Rc<F>) -> Rc<RefCell<Option<Rc<F>>>> {
+    let slot = Rc::new(RefCell::new(Some(f)));
+    let s1 = slot.clone();
+    owner.connect_destroy(move |_| {
+        s1.borrow_mut().take();
+    });
+    let s2 = slot.clone();
+    let w0 = owner.downgrade();
+    gtk::glib::idle_add_local_once(move || {
+        let Some(w0) = w0.upgrade() else { return };
+        w0.connect_notify_local(Some("parent"), move |w, _| {
+            if w.parent().is_some() {
+                return;
+            }
+            // Moved to another container in the same go: keep it.
+            let (weak, s3) = (w.downgrade(), s2.clone());
+            glib::idle_add_local_once(move || {
+                if weak.upgrade().is_none_or(|w| w.parent().is_none() && !w.is::<gtk::Root>()) {
+                    s3.borrow_mut().take();
+                }
+            });
+        });
+    });
+    slot
+}

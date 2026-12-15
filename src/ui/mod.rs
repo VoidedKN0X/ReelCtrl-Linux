@@ -12,7 +12,10 @@ pub mod history;
 pub mod home;
 pub mod lock;
 pub mod playlists;
+pub mod release;
 pub mod settings;
+#[cfg(feature = "testhooks")]
+pub mod soak;
 pub mod stream;
 pub mod util;
 pub mod videos;
