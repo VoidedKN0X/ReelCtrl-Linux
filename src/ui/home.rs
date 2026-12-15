@@ -121,7 +121,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let mini = crate::player::mini_player(win);
     mini.set_margin_start(20);
     mini.set_margin_end(20);
-    mini.set_margin_bottom(96);
+    mini.set_margin_bottom(84);
     mini.set_valign(gtk::Align::End);
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
@@ -200,5 +200,5 @@ pub fn page(win: &Window) -> adw::NavigationPage {
 
 /// The room the floating bottom (tab bar, mini player) takes, so the end of a list isn't hidden under it.
 pub fn bottom_space() -> gtk::Box {
-    gtk::Box::builder().height_request(150).build()
+    gtk::Box::builder().height_request(138).build()
 }
