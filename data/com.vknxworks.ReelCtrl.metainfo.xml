@@ -25,6 +25,24 @@
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.ReelCtrl.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Your videos</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/ReelCtrl-Linux/main/data/screenshots/1-videos.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Music by album</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/ReelCtrl-Linux/main/data/screenshots/2-album.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Now playing</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/ReelCtrl-Linux/main/data/screenshots/3-now-playing.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Browse this phone and network places</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/ReelCtrl-Linux/main/data/screenshots/4-browse.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/VoidedKN0X/ReelCtrl-Linux</url>
   <url type="bugtracker">https://github.com/VoidedKN0X/ReelCtrl-Linux/issues</url>
   <url type="vcs-browser">https://github.com/VoidedKN0X/ReelCtrl-Linux</url>

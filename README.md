@@ -10,6 +10,10 @@ ReelCtrl is written in Rust with GTK4/libadwaita and plays through GStreamer. It
 it replaces VLC on a Linux phone. It works fully offline and only goes online for the streams and network
 places you open. English, Dutch, French and German, following the phone's language.
 
+## Screenshots
+
+<p><img src="data/screenshots/1-videos.png" width="200" alt="Your videos"> <img src="data/screenshots/2-album.png" width="200" alt="Music by album"> <img src="data/screenshots/3-now-playing.png" width="200" alt="Now playing"></p>
+
 ## Features
 
 **Videos**
