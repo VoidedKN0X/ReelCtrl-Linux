@@ -65,6 +65,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.6" date="2026-12-17">
+      <description>
+        <p>Videos in some picture sizes (854x480, 640x480, 1920x800 and others) no longer freeze when you jump to another spot, resume or change the speed. Messages appear above the tab bar.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.6</url>
+    </release>
     <release version="1.0.5" date="2026-12-16">
       <description>
         <p>Maintenance release: the blurred bottom bar now uses the same source as the other Ctrl apps and the repository has a security policy. Nothing changes in how the app works.</p>
