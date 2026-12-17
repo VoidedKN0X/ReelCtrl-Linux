@@ -13,6 +13,7 @@
 pub mod brightness;
 pub mod diag;
 pub mod engine;
+mod hwgate;
 pub mod mpris;
 mod nowplaying;
 mod screen;

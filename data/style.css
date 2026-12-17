@@ -153,3 +153,5 @@ scale.player-seek slider { min-width: 16px; min-height: 16px; background: var(--
 .player-notice { padding: 6px 8px 6px 16px; border-radius: 16px; background: alpha(#000000, 0.78); border: 1px solid #24252B; color: #FFFFFF; font-weight: 500; }
 .player-error { background: alpha(#000000, 0.92); color: #FFFFFF; }
 .player-audio-tile { min-width: 140px; min-height: 140px; border-radius: 36px; background: #15161A; color: #9A9EA7; }
+/* Messages above the floating tab bar. */
+toastoverlay.above-bar > toast { margin-bottom: 76px; }

@@ -129,6 +129,7 @@ pub struct Engine {
     elements: Arc<Mutex<Vec<String>>>,
     want_playing: Arc<AtomicBool>,
     targets_queued: Arc<AtomicUsize>,
+    gate: Arc<super::hwgate::Gate>,
     /// The next song for a gapless hand-over, and whether playbin took it.
     next_uri: Arc<Mutex<Option<String>>>,
     advanced: Arc<AtomicBool>,
@@ -174,6 +175,13 @@ fn audio_filter() -> Option<(gst::Element, gst::Element, gst::Element)> {
     bin.add_pad(&sink).ok()?;
     bin.add_pad(&src).ok()?;
     Some((bin.upcast(), eq, preamp))
+}
+
+const SEEK_FLAGS: gst::SeekFlags = gst::SeekFlags::FLUSH.union(gst::SeekFlags::ACCURATE);
+
+/// Seeks the whole pipeline to `ms` at `speed`.
+fn seek(pb: &gst::Element, speed: f64, ms: i64) {
+    let _ = pb.seek(speed, SEEK_FLAGS, gst::SeekType::Set, gst::ClockTime::from_mseconds(ms.max(0) as u64), gst::SeekType::None, gst::ClockTime::NONE);
 }
 
 impl Engine {
@@ -256,6 +264,7 @@ impl Engine {
             elements: Arc::new(Mutex::new(vec![])),
             want_playing: Arc::new(AtomicBool::new(false)),
             targets_queued: Arc::new(AtomicUsize::new(0)),
+            gate: Arc::default(),
             next_uri,
             advanced,
         });
@@ -286,10 +295,11 @@ impl Engine {
         // Subtitle look: textoverlay elements appear inside playbin as it plugs things together.
         let (tx, rx) = async_channel::unbounded::<gst::Element>();
         if let Some(bin) = e.playbin.downcast_ref::<gst::Bin>() {
-            let elements = e.elements.clone();
+            let (elements, gate) = (e.elements.clone(), e.gate.clone());
             bin.connect_deep_element_added(move |_, _, el| {
                 let name = el.factory().map(|f| f.name().to_string()).unwrap_or_default();
                 let klass = el.factory().map(|f| f.klass().to_string()).unwrap_or_default();
+                gate.added(el, &name, &klass);
                 if name == "queue2" {
                     el.set_property("high-watermark", NET_HIGH_WATERMARK);
                     el.set_property("low-watermark", NET_LOW_WATERMARK);
@@ -447,6 +457,7 @@ impl Engine {
         // Starting further in: the first picture isn't shown before the seek there (a V4L2
         // decoder's flush for that seek waits until GTK gives every picture back).
         self.set_show_preroll(req.start_ms <= 0);
+        self.gate.want(req.start_ms > 0 && req.video);
         self.pending_tracks.set(true);
         {
             let mut s = self.state.borrow_mut();
@@ -464,8 +475,10 @@ impl Engine {
         let flags = self.flags(video);
         let offset = self.sub_delay_ms.get() * 1_000_000;
         let starts = self.starts.clone();
+        let gate = self.gate.clone();
         self.run(move |pb| {
             let _ = pb.set_state(gst::State::Null);
+            gate.stopped();
             let (done, wait) = std::sync::mpsc::channel();
             if starts.send_blocking(Start { generation, uri, suburi, flags, offset, done }).is_ok() {
                 // Nothing else touches the pipeline until the main loop has started it.
@@ -566,15 +579,28 @@ impl Engine {
                     self.apply_tracks();
                 }
                 if let Some(ms) = self.pending_seek.take() {
+                    if self.restart_at(ms) {
+                        return;
+                    }
                     self.seeking_to.set(Some(ms));
-                    self.run(move |pb| {
-                        let _ = pb.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::ClockTime::from_mseconds(ms.max(0) as u64));
-                    });
+                    let speed = self.state.borrow().speed;
+                    self.run(move |pb| seek(pb, speed, ms));
                     return;
                 }
                 self.state.borrow_mut().buffering = false;
                 self.update_target();
                 self.changed();
+            }
+            MessageView::Application(m) if m.structure().is_some_and(|s| s.name() == super::hwgate::START) => {
+                let Some(ms) = self.pending_seek.take() else {
+                    self.gate.open();
+                    return;
+                };
+                self.seeking_to.set(Some(ms));
+                let (gate, speed) = (self.gate.clone(), self.state.borrow().speed);
+                self.run(move |pb| {
+                    gate.seek(pb, speed, ms);
+                });
             }
             MessageView::Buffering(b) => {
                 if self.is_live.get() {
@@ -653,31 +679,46 @@ impl Engine {
         self.state.borrow_mut().ended = false;
         let (_, cur, _) = self.playbin.state(gst::ClockTime::ZERO);
         if cur < gst::State::Paused || self.pending_seek.get().is_some() {
+            if self.req.borrow().as_ref().is_some_and(|r| r.video) {
+                self.gate.late();
+            }
             self.pending_seek.set(Some(ms));
             return;
         }
+        if self.restart_at(ms) {
+            return;
+        }
         let speed = self.state.borrow().speed;
-        let pos = gst::ClockTime::from_mseconds(ms as u64);
         self.seeking_to.set(Some(ms));
-        self.run(move |pb| {
-            if (speed - 1.0).abs() < 0.001 {
-                let _ = pb.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, pos);
-            } else {
-                let _ = pb.seek(speed, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::SeekType::Set, pos, gst::SeekType::None, gst::ClockTime::NONE);
-            }
-        });
+        self.run(move |pb| seek(pb, speed, ms));
         self.update_target();
         self.changed();
     }
 
     pub fn set_speed(&self, speed: f64) {
         self.state.borrow_mut().speed = speed;
-        if let Some(p) = self.playbin.query_position::<gst::ClockTime>() {
-            self.run(move |pb| {
-                let _ = pb.seek(speed, gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, gst::SeekType::Set, p, gst::SeekType::None, gst::ClockTime::NONE);
-            });
+        // Still starting: the start seek takes the speed along.
+        if self.pending_seek.get().is_none() {
+            let at = self.seeking_to.get().or_else(|| self.playbin.query_position::<gst::ClockTime>().map(|p| p.mseconds() as i64));
+            if let Some(ms) = at.filter(|ms| !self.restart_at(*ms)) {
+                self.run(move |pb| seek(pb, speed, ms));
+            }
         }
         self.changed();
+    }
+
+    /// Goes to `ms` by starting this file again there, when a flushing seek could hang its decoder
+    /// (hwgate.rs); with the tracks and the speed as they are now.
+    fn restart_at(&self, ms: i64) -> bool {
+        if !self.gate.risky() {
+            return false;
+        }
+        let Some(req) = self.req.borrow().clone() else { return false };
+        let (paused, speed) = (!self.state.borrow().play_when_ready, self.state.borrow().speed);
+        // At the very beginning too through the gate: it keeps the speed.
+        self.load(LoadRequest { start_ms: ms.max(1), paused, audio_track: self.audio_track.get(), subtitle: self.selection.get(), ..req });
+        self.state.borrow_mut().speed = speed;
+        true
     }
 
     fn tracks(&self, signal: &str, count: &str) -> Vec<TrackInfo> {
