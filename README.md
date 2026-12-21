@@ -1,6 +1,6 @@
 # ReelCtrl for Linux phones
 
-[![Tests](https://github.com/VoidedKN0X/ReelCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/ReelCtrl-Linux/actions/workflows/ci.yml)
+[![Tests](https://github.com/VoidedKN0X/ReelCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/ReelCtrl-Linux/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/VoidedKN0X/ReelCtrl-Linux?label=release)](https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/latest) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 **A native video and music player for postmarketOS / Phosh, in the Ctrl series: your videos and music,
 network streams and shares, with the gestures, subtitles, equalizer and background playback you know from
@@ -119,6 +119,42 @@ sh install.sh
 Optional: `gvfs-smb`, `gvfs-dav`, `gvfs-nfs` for network places, `fprintd` for fingerprint unlock.
 `install.sh` installs into `~/.local` (no root) and never stops a ReelCtrl that's running.
 
+## Built by GitHub
+
+**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
+from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
+builds has no secrets and the job that publishes runs none of the app's code.
+
+**Check a download.** Compare `sha256sum ReelCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
+the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
+`gh attestation verify ReelCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/ReelCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
+(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
+
+## Privacy
+
+ReelCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+
+## Security
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/ReelCtrl-Linux/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
+
+## What can't exist on Phosh
+
+**Picture-in-picture**: Wayland has no floating always-on-top windows for apps, and Phosh shows one app
+at a time, so a video can't keep playing in a small window over other apps; "Play as audio" (or "Keep
+playing in the background") carries the sound on instead. **Casting** (Chromecast, DLNA/UPnP renderers):
+left out on purpose; ReelCtrl doesn't send anything to other devices. **Discovering shares on the local
+network** (VLC's automatic SMB/UPnP list) isn't offered: you add network places by address and GVfs opens
+them. **Locking the screen orientation for the player**: Phosh decides the rotation for the whole phone
+(its auto-rotate switch); apps can't lock it per window. **The system volume**: the right-side swipe sets
+ReelCtrl's own stream volume (what the phone's mixer shows for ReelCtrl), not the master volume.
+**Brightness only while the player shows**: Android gives an app a per-window brightness; on Linux the
+backlight is the whole screen's, so ReelCtrl sets it through logind and puts it back when you leave the
+player. **Hiding from screenshots and recent apps** and **Android's per-app language** don't exist on
+Wayland/Phosh; ReelCtrl follows the phone's language. **Themed (monochrome) launcher icons** don't exist
+in Phosh. **Wallpaper colours**: Phosh offers one accent colour rather than a palette taken from the
+wallpaper, so "Colour from wallpaper" works the tones out from that accent.
+
 ## Building
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for building from source.
@@ -182,34 +218,6 @@ Native apps for self-hosted services and everyday tools, all with the same desig
 | WakeCtrl | Keep the screen awake, per app or while charging | [WakeCtrl](https://github.com/VoidedKN0X/WakeCtrl) | – |
 | WrtCtrl | Manage your OpenWrt router | [WrtCtrl](https://github.com/VoidedKN0X/WrtCtrl) | [WrtCtrl-Linux](https://github.com/VoidedKN0X/WrtCtrl-Linux) |
 
-## Built by GitHub
-
-**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
-from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
-builds has no secrets and the job that publishes runs none of the app's code.
-
-**Check a download.** Compare `sha256sum ReelCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
-the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
-`gh attestation verify ReelCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/ReelCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
-(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
-
-## Licence
+## License
 
 GPL-3.0-only.
-
-## What can't exist on Phosh
-
-**Picture-in-picture**: Wayland has no floating always-on-top windows for apps, and Phosh shows one app
-at a time, so a video can't keep playing in a small window over other apps; "Play as audio" (or "Keep
-playing in the background") carries the sound on instead. **Casting** (Chromecast, DLNA/UPnP renderers):
-left out on purpose; ReelCtrl doesn't send anything to other devices. **Discovering shares on the local
-network** (VLC's automatic SMB/UPnP list) isn't offered: you add network places by address and GVfs opens
-them. **Locking the screen orientation for the player**: Phosh decides the rotation for the whole phone
-(its auto-rotate switch); apps can't lock it per window. **The system volume**: the right-side swipe sets
-ReelCtrl's own stream volume (what the phone's mixer shows for ReelCtrl), not the master volume.
-**Brightness only while the player shows**: Android gives an app a per-window brightness; on Linux the
-backlight is the whole screen's, so ReelCtrl sets it through logind and puts it back when you leave the
-player. **Hiding from screenshots and recent apps** and **Android's per-app language** don't exist on
-Wayland/Phosh; ReelCtrl follows the phone's language. **Themed (monochrome) launcher icons** don't exist
-in Phosh. **Wallpaper colours**: Phosh offers one accent colour rather than a palette taken from the
-wallpaper, so "Colour from wallpaper" works the tones out from that accent.
