@@ -1,6 +1,6 @@
 [package]
 name = "reelctrl"
-version = "1.0.6"
+version = "1.0.7"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "ReelCtrl for Linux phones: plays your videos and music, and network streams (GTK4/libadwaita, GStreamer)"

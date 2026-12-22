@@ -4,6 +4,10 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.7 (2026-12-22)
+
+The app lock is harder to get around: it stays on if its file is deleted, wrong-PIN waits can no longer be reset that way, ReelCtrl locks when the phone locks or sleeps (not while something plays), and Forgot PIN asks for the phone password first. Tapping the tab you are already on scrolls its list back to the top, and messages wrap instead of being cut off.
+
 ## v1.0.6 (2026-12-17)
 
 Videos in some picture sizes (854x480, 640x480, 1920x800 and others) no longer freeze when you jump to another spot, resume or change the speed. Messages appear above the tab bar.
