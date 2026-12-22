@@ -4,6 +4,10 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.9 (2026-12-22)
+
+Internet radio and other streams go by their own name: the song and station show while playing, and Recent streams and History remember the station instead of a piece of its address. A radio address opens the Now playing page instead of a black video page.
+
 ## v1.0.8 (2026-12-22)
 
 A message no longer covers the mini player: it sits above it. In small videos that the phone's decoder cannot seek in, every seek after the first now takes about 0.1 s instead of 0.6 s. While music plays with the window closed or the screen off, ReelCtrl no longer redraws the position twice a second.
