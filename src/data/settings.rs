@@ -86,6 +86,8 @@ pub struct Settings {
     pub eq_preamp: f64,
     // Network
     pub recent_streams: Vec<String>,
+    /// What those streams called themselves (by address).
+    pub recent_names: std::collections::BTreeMap<String, String>,
     pub places: Vec<Place>,
     // Look and privacy
     /// System, Light, Dark or Black.
@@ -132,6 +134,7 @@ impl Default for Settings {
             eq_bands: vec![0.0; 10],
             eq_preamp: 0.0,
             recent_streams: vec![],
+            recent_names: Default::default(),
             places: vec![],
             theme: "system".into(),
             wallpaper_colour: true,
@@ -175,6 +178,8 @@ pub fn clean(mut s: Settings) -> Settings {
     }
     s.eq_preamp = s.eq_preamp.clamp(-20.0, 20.0);
     s.recent_streams.truncate(20);
+    let recent = &s.recent_streams;
+    s.recent_names.retain(|u, _| recent.contains(u));
     let mut seen = std::collections::HashSet::new();
     s.extra_folders.retain(|f| seen.insert(f.clone()));
     s
@@ -200,6 +205,16 @@ pub fn update(f: impl FnOnce(&mut Settings)) -> Settings {
     *CACHE.lock().unwrap() = Some(s.clone());
     let _ = paths::write_atomic(&path(), &serde_json::to_vec_pretty(&s).unwrap_or_default());
     s
+}
+
+/// Remembers what a stream in "Recent streams" calls itself (another one isn't kept: see [clean]).
+pub fn name_stream(url: &str, name: &str) {
+    let s = load();
+    if s.recent_streams.iter().any(|u| u == url) && s.recent_names.get(url).map(String::as_str) != Some(name) {
+        update(|s| {
+            s.recent_names.insert(url.to_string(), name.to_string());
+        });
+    }
 }
 
 /// Back to the defaults ("Forgot PIN?").

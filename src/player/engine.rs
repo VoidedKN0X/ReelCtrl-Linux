@@ -121,6 +121,8 @@ pub struct Engine {
     is_live: Cell<bool>,
     buffering_pct: Cell<i32>,
     chapters: RefCell<Vec<Chapter>>,
+    /// What the stream says it is: the title (radio: the song now) and the station.
+    names: RefCell<(Option<String>, Option<String>)>,
     _bus: RefCell<Option<gst::bus::BusWatchGuard>>,
     jobs: RefCell<Option<std::sync::mpsc::Sender<Job>>>,
     starts: async_channel::Sender<Start>,
@@ -256,6 +258,7 @@ impl Engine {
             is_live: Cell::new(false),
             buffering_pct: Cell::new(100),
             chapters: RefCell::new(vec![]),
+            names: RefCell::default(),
             _bus: RefCell::new(None),
             jobs: RefCell::new(Some(jtx)),
             starts: stx,
@@ -437,6 +440,11 @@ impl Engine {
         s
     }
 
+    /// What the stream says it is: its title (radio: the song now) and its station.
+    pub fn names(&self) -> (Option<String>, Option<String>) {
+        self.names.borrow().clone()
+    }
+
     /// Live (a stream without an end: no seeking).
     pub fn is_live(&self) -> bool {
         self.is_live.get()
@@ -449,6 +457,7 @@ impl Engine {
         self.seeking_to.set(None);
         self.overlays.borrow_mut().clear();
         self.chapters.borrow_mut().clear();
+        self.names.take();
         *self.next_uri.lock().unwrap() = None;
         self.advanced.store(false, Ordering::SeqCst);
         self.selection.set(req.subtitle);
@@ -547,6 +556,7 @@ impl Engine {
                 if self.advanced.swap(false, Ordering::SeqCst) {
                     self.state.borrow_mut().advances += 1;
                     self.chapters.borrow_mut().clear();
+                    self.names.take();
                     self.changed();
                 }
             }
@@ -623,7 +633,22 @@ impl Engine {
                     self.changed();
                 }
             }
-            MessageView::StreamCollection(_) | MessageView::Tag(_) => self.changed(),
+            MessageView::Tag(t) => {
+                let tags = t.tags();
+                let title = tags.get::<gst::tags::Title>().and_then(|v| crate::media::clean_name(v.get()));
+                let station = tags.get::<gst::tags::Organization>().and_then(|v| crate::media::clean_name(v.get()));
+                {
+                    let mut n = self.names.borrow_mut();
+                    if title.is_some() {
+                        n.0 = title;
+                    }
+                    if station.is_some() {
+                        n.1 = station;
+                    }
+                }
+                self.changed();
+            }
+            MessageView::StreamCollection(_) => self.changed(),
             _ => {}
         }
     }

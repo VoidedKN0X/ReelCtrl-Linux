@@ -56,6 +56,8 @@ pub struct Item {
     pub key: u64,
     pub uri: String,
     pub title: String,
+    /// A stream's own name once it says so (a radio station): what the lists remember it by.
+    pub stream_name: Option<String>,
     pub artist: Option<String>,
     pub album: Option<String>,
     pub art: Option<PathBuf>,
@@ -68,7 +70,7 @@ pub struct Item {
 
 impl Item {
     pub fn from_media(m: &Media) -> Item {
-        Item { key: KEYS.fetch_add(1, Ordering::SeqCst), uri: m.uri.clone(), title: m.title(), artist: m.artist().or(m.meta.album_artist.clone()), album: m.meta.album.clone(), art: m.meta.art.clone(), video: m.kind == Kind::Video, duration_ms: m.meta.duration_ms, mtime: m.mtime }
+        Item { key: KEYS.fetch_add(1, Ordering::SeqCst), uri: m.uri.clone(), title: m.title(), stream_name: None, artist: m.artist().or(m.meta.album_artist.clone()), album: m.meta.album.clone(), art: m.meta.art.clone(), video: m.kind == Kind::Video, duration_ms: m.meta.duration_ms, mtime: m.mtime }
     }
 
     /// Any address: from the library when it's there, else what its name says (a stream that
@@ -80,7 +82,7 @@ impl Item {
         let name = uri.split(['?', '#']).next().unwrap_or(uri);
         let video = !matches!(mime::of_name(name), Some((_, Kind::Audio)));
         let mtime = gtk::glib::filename_from_uri(uri).ok().and_then(|(p, _)| std::fs::metadata(p).ok()).and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
-        Item { key: KEYS.fetch_add(1, Ordering::SeqCst), uri: uri.to_string(), title: crate::media::title_from_uri(uri), artist: None, album: None, art: None, video, duration_ms: 0, mtime }
+        Item { key: KEYS.fetch_add(1, Ordering::SeqCst), uri: uri.to_string(), title: crate::media::title_from_uri(uri), stream_name: None, artist: None, album: None, art: None, video, duration_ms: 0, mtime }
     }
 
     pub fn from_entry(e: &playlists::Entry) -> Item {
@@ -96,7 +98,17 @@ impl Item {
     }
 
     pub fn to_entry(&self) -> playlists::Entry {
-        playlists::Entry { uri: self.uri.clone(), title: self.title.clone(), artist: self.artist.clone(), duration_ms: self.duration_ms }
+        let (title, artist) = self.kept_as();
+        playlists::Entry { uri: self.uri.clone(), title, artist, duration_ms: self.duration_ms }
+    }
+
+    /// Title and artist for the history and playlists: a radio station by its name, not by the song
+    /// it happened to play.
+    pub fn kept_as(&self) -> (String, Option<String>) {
+        match &self.stream_name {
+            Some(n) => (n.clone(), None),
+            None => (self.title.clone(), self.artist.clone()),
+        }
     }
 
     pub fn path(&self) -> Option<PathBuf> {
@@ -597,7 +609,7 @@ impl Player {
             return;
         }
         let remember = self.remembers(&item, st.duration_ms);
-        resume::note(&item.uri, &item.title, item.artist.clone(), item.video, st.position_ms, st.duration_ms, remember, settings::load().history);
+        resume::note(&item.uri, &item.kept_as().0, item.kept_as().1, item.video, st.position_ms, st.duration_ms, remember, settings::load().history);
         self.last_note.set(now_ms());
     }
 
@@ -677,7 +689,7 @@ impl Player {
         self.advances_seen.set(e.state().advances);
         self.update_next();
         if settings::load().history {
-            resume::note(&item.uri, &item.title, item.artist.clone(), item.video, start_ms, item.duration_ms, false, true);
+            resume::note(&item.uri, &item.kept_as().0, item.kept_as().1, item.video, start_ms, item.duration_ms, false, true);
         }
         self.screens();
         self.keep_awake();
@@ -1097,6 +1109,8 @@ impl Player {
         } else {
             self.ended_handled.set(false);
         }
+        self.name_stream();
+        self.no_picture();
         if !st.buffering && st.duration_ms > 0 && !self.tracks_done.replace(true) {
             self.apply_language_prefs();
         }
@@ -1105,6 +1119,62 @@ impl Player {
             e.set_speed(self.speed.get());
         }
         self.changed();
+    }
+
+    /// An address doesn't tell whether there's a picture (radio stations often end in "/live"): once
+    /// it plays and has only sound, the music page takes the place of the black video page.
+    fn no_picture(self: &Rc<Self>) {
+        if !self.current().is_some_and(|i| i.video && crate::media::names_itself(&i.uri)) {
+            return;
+        }
+        let e = self.engine();
+        let st = e.state();
+        if st.buffering || st.ended || st.position_ms <= 0 || !e.video_tracks().is_empty() || e.audio_tracks().is_empty() {
+            return;
+        }
+        let shown = self.shows_video();
+        if let Some(i) = self.queue.borrow_mut().get_mut(self.index.get()) {
+            i.video = false;
+        }
+        self.screens();
+        self.keep_awake();
+        if let Some(w) = Window::current().filter(|_| shown) {
+            open_now_playing(&w);
+        }
+        events::emit(Event::Playback);
+        self.changed();
+    }
+
+    /// A stream that says what it is gets that name instead of a piece of its address, here and in
+    /// "Recent streams". (Files, also on network places, keep their file name, as elsewhere.)
+    fn name_stream(&self) {
+        let Some(item) = self.current().filter(|i| crate::media::names_itself(&i.uri)) else { return };
+        let (title, station) = self.engine().names();
+        if title.is_none() && station.is_none() {
+            return;
+        }
+        let known = item.stream_name.clone();
+        let (new_title, artist) = match (&title, &station) {
+            (Some(t), Some(s)) if t != s => (t.clone(), Some(s.clone())),
+            (Some(t), _) | (None, Some(t)) => (t.clone(), None),
+            (None, None) => return,
+        };
+        let name = station.or(title);
+        if item.title == new_title && item.artist == artist && known == name {
+            return;
+        }
+        if let Some(i) = self.queue.borrow_mut().get_mut(self.index.get()) {
+            i.title = new_title;
+            i.artist = artist;
+            i.stream_name = name.clone();
+        }
+        if known != name {
+            if let Some(n) = name {
+                settings::name_stream(&item.uri, &n);
+                events::emit(Event::Settings);
+            }
+        }
+        events::emit(Event::Playback);
     }
 
     /// The preferred audio and subtitle languages, once the tracks are known.
@@ -1139,14 +1209,14 @@ impl Player {
         self.advances_seen.set(advances);
         if let Some(cur) = self.current() {
             let remember = self.remembers(&cur, cur.duration_ms);
-            resume::note(&cur.uri, &cur.title, cur.artist.clone(), cur.video, cur.duration_ms.max(1), cur.duration_ms, remember, settings::load().history);
+            resume::note(&cur.uri, &cur.kept_as().0, cur.kept_as().1, cur.video, cur.duration_ms.max(1), cur.duration_ms, remember, settings::load().history);
         }
         if let Some(n) = self.next_index() {
             self.index.set(n);
         }
         if let Some(item) = self.current() {
             if settings::load().history {
-                resume::note(&item.uri, &item.title, item.artist.clone(), false, 0, item.duration_ms, false, true);
+                resume::note(&item.uri, &item.kept_as().0, item.kept_as().1, false, 0, item.duration_ms, false, true);
             }
         }
         self.tracks_done.set(false);
@@ -1198,7 +1268,7 @@ impl Player {
             resume::finished(&item.uri);
         }
         if settings::load().history {
-            resume::note(&item.uri, &item.title, item.artist.clone(), item.video, 0, st.duration_ms, false, true);
+            resume::note(&item.uri, &item.kept_as().0, item.kept_as().1, item.video, 0, st.duration_ms, false, true);
         }
         if self.sleep_at_end.replace(false) {
             self.sleep_now();
@@ -1238,6 +1308,7 @@ impl Player {
     }
 
     fn tick(self: &Rc<Self>) {
+        self.no_picture();
         let st = self.state();
         if let Some(at) = self.sleep_at.get() {
             if now_ms() >= at {

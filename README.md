@@ -69,7 +69,8 @@ places you open. English, Dutch, French and German, following the phone's langua
 
 **Streams, network shares, files**
 - **Open a network stream**: http and https files, **HLS** (.m3u8) and **DASH** (.mpd), **RTSP** and
-  RTMP, internet radio; recent streams to tap again.
+  RTMP, internet radio (the station and the song now); recent streams to tap again, by the name the
+  stream gives itself.
 - **Browse**: the phone's folders (Videos, Music, Downloads, added folders, all files, SD cards and USB
   sticks) and **network places through GVfs**: Windows shares (smb://), WebDAV (dav://, davs://), SFTP,
   FTP and NFS, mounted when needed (passwords asked by GTK and kept in the keyring if you want). Tapping

@@ -62,14 +62,14 @@ pub fn page(win: &Window, prefill: Option<&str>) -> adw::NavigationPage {
         let (win, recent_box, entry) = (win.clone(), recent_box.clone(), entry.clone());
         move || {
             clear(&recent_box);
-            let recent = settings::load().recent_streams;
+            let settings::Settings { recent_streams: recent, recent_names: names, .. } = settings::load();
             if recent.is_empty() {
                 return;
             }
             let g = group(Some(t("Recent streams")), None);
             for u in recent {
                 let (w, u2, u3, e) = (win.clone(), u.clone(), u.clone(), entry.clone());
-                let r = action_row(&crate::media::title_from_uri(&u), Some(&u), Some("network-server-symbolic"), move || play(&w, &u2));
+                let r = action_row(&names.get(&u).cloned().unwrap_or_else(|| crate::media::title_from_uri(&u)), Some(&u), Some("network-server-symbolic"), move || play(&w, &u2));
                 let edit = gtk::Button::builder().icon_name("document-edit-symbolic").tooltip_text(t("Edit")).css_classes(["flat"]).valign(gtk::Align::Center).build();
                 let u4 = u.clone();
                 edit.connect_clicked(move |_| e.set_text(&u4));

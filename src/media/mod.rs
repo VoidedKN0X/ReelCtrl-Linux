@@ -27,9 +27,32 @@ pub fn title_from_uri(uri: &str) -> String {
     stem
 }
 
+/// Whether what `uri` plays can say what it is: a stream, not a file on this phone or a network place.
+pub fn names_itself(uri: &str) -> bool {
+    let scheme = uri.split_once("://").map(|(s, _)| s.to_ascii_lowercase()).unwrap_or_default();
+    matches!(scheme.as_str(), "http" | "https" | "rtsp" | "rtsps" | "rtmp" | "rtmps" | "mms" | "mmsh" | "srt" | "udp" | "rtp")
+}
+
+/// A name from a stream's tags, fit to show: one line, not endless, and something in it (radio
+/// stations send " - " between songs).
+pub fn clean_name(s: &str) -> Option<String> {
+    let one = s.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    let one: String = one.chars().take(200).collect();
+    one.chars().any(char::is_alphanumeric).then_some(one)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stream_names() {
+        assert_eq!(clean_name("  The Placeholders -\n Slow  Morning\u{0} "), Some("The Placeholders - Slow Morning".into()));
+        assert_eq!(clean_name(" - "), None);
+        assert_eq!(clean_name(&"a".repeat(500)).unwrap().len(), 200);
+        assert!(names_itself("HTTPS://radio.example.org/live") && names_itself("rtsp://192.168.0.10/cam"));
+        assert!(!names_itself("smb://192.168.0.10/films/a.mkv") && !names_itself("file:///home/alice/a.mp3"));
+    }
 
     #[test]
     fn titles() {

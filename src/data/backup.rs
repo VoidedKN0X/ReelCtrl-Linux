@@ -44,6 +44,7 @@ pub fn export(s: &Settings, now: &str) -> String {
     if let Some(o) = v.as_object_mut() {
         // Not settings: what you streamed, and the lock's own timing (stored apart).
         o.remove("recentStreams");
+        o.remove("recentNames");
         o.remove("lockTimeout");
     }
     let b = Backup { app_version: Some(env!("CARGO_PKG_VERSION").into()), created_at: Some(now.into()), lock_timeout: Some(settings::lock_name(s.lock_timeout).into()), settings: Some(v), ..Backup::default() };
@@ -73,13 +74,14 @@ pub fn apply(b: &Backup, cur: &Settings) -> Settings {
     let mut base = serde_json::to_value(cur).unwrap_or_default();
     if let (Some(o), Some(serde_json::Value::Object(new))) = (base.as_object_mut(), &b.settings) {
         for (k, v) in new {
-            if k != "recentStreams" && k != "lockTimeout" {
+            if k != "recentStreams" && k != "recentNames" && k != "lockTimeout" {
                 o.insert(k.clone(), v.clone());
             }
         }
     }
     let mut s: Settings = serde_json::from_value(base).unwrap_or_else(|_| cur.clone());
     s.recent_streams = cur.recent_streams.clone();
+    s.recent_names = cur.recent_names.clone();
     s.lock_timeout = cur.lock_timeout;
     if let Some(t) = b.lock_timeout.as_deref().and_then(settings::lock_from_name) {
         if stricter(t, cur.lock_timeout) {
@@ -95,9 +97,9 @@ mod tests {
 
     #[test]
     fn round_trip_and_stricter_only() {
-        let s = Settings { seek_step: 20, eq_on: true, lock_timeout: 300, recent_streams: vec!["http://x".into()], ..Default::default() };
+        let s = Settings { seek_step: 20, eq_on: true, lock_timeout: 300, recent_streams: vec!["http://x".into()], recent_names: [("http://x".to_string(), "Radio Example".to_string())].into(), ..Default::default() };
         let text = export(&s, "2026-01-02T10:00:00+01:00");
-        assert!(!text.contains("http://x"));
+        assert!(!text.contains("http://x") && !text.contains("Radio Example"));
         let b = parse(&text).unwrap();
         let cur = Settings { lock_timeout: 60, ..Default::default() };
         let back = apply(&b, &cur);
