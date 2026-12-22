@@ -4,6 +4,10 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.8 (2026-12-22)
+
+A message no longer covers the mini player: it sits above it. In small videos that the phone's decoder cannot seek in, every seek after the first now takes about 0.1 s instead of 0.6 s. While music plays with the window closed or the screen off, ReelCtrl no longer redraws the position twice a second.
+
 ## v1.0.7 (2026-12-22)
 
 The app lock is harder to get around: it stays on if its file is deleted, wrong-PIN waits can no longer be reset that way, ReelCtrl locks when the phone locks or sleeps (not while something plays), and Forgot PIN asks for the phone password first. Tapping the tab you are already on scrolls its list back to the top, and messages wrap instead of being cut off.
