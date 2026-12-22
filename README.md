@@ -90,8 +90,10 @@ places you open. English, Dutch, French and German, following the phone's langua
   colour, on by default); theme System, Light, Dark or Pure black; Reduce transparency; the floating
   tab bar; light vibrations on taps (feedbackd).
 - **App lock**: an app PIN (PBKDF2, 600,000 rounds, the key kept in gnome-keyring) and **fingerprint**
-  unlock through fprintd; lock again after a chosen time away. Music keeps playing while ReelCtrl is
-  locked.
+  unlock through fprintd; lock again after a chosen time away, and when the phone locks its screen
+  or goes to sleep (not while something plays). Music keeps playing while ReelCtrl is locked. The
+  lock stays on when its file is deleted, and the wait after wrong PINs can't be reset that way.
+  "Forgot PIN?" asks for your phone's own password before it resets the lock.
 - **Back up and restore** the settings as a JSON file (never the PIN, history, positions or playlists).
 - You page with the library's size, History, Settings and About.
 
@@ -112,7 +114,7 @@ On the phone (postmarketOS / Alpine edge, aarch64):
 ```sh
 sudo apk add gtk4.0 libadwaita gnome-keyring gst-plugins-base gst-plugins-good gst-plugins-bad \
     gst-plugins-ugly gst-libav gst-plugins-rs-gtk4
-tar xzf ReelCtrl-Linux-1.0.0-aarch64-alpine.tar.gz && cd ReelCtrl-Linux-1.0.0-aarch64-alpine
+tar xzf ReelCtrl-Linux-<version>-aarch64-alpine.tar.gz && cd ReelCtrl-Linux-<version>-aarch64-alpine
 sh install.sh
 ```
 

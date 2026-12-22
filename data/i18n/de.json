@@ -89,6 +89,7 @@
 "Couldn't save the PIN. Try again.": "PIN konnte nicht gespeichert werden. Versuch es noch einmal.",
 "Couldn't save the file": "Datei konnte nicht gespeichert werden",
 "Couldn't set up fingerprint unlock": "Entsperren per Fingerabdruck konnte nicht eingerichtet werden",
+"Couldn't show the screen lock prompt": "Displaysperre konnte nicht angezeigt werden",
 "Couldn't take a screenshot": "Bildschirmfoto fehlgeschlagen",
 "Couldn't unlock with your fingerprint. Use your PIN.": "Entsperren mit deinem Fingerabdruck fehlgeschlagen. Verwende deine PIN.",
 "Custom": "Eigene",

@@ -89,6 +89,7 @@
 "Couldn't save the PIN. Try again.": "De pincode kon niet bewaard worden. Probeer opnieuw.",
 "Couldn't save the file": "Het bestand kon niet bewaard worden",
 "Couldn't set up fingerprint unlock": "Ontgrendelen met vingerafdruk kon niet ingesteld worden",
+"Couldn't show the screen lock prompt": "De schermvergrendeling kon niet getoond worden",
 "Couldn't take a screenshot": "Kon geen schermafbeelding maken",
 "Couldn't unlock with your fingerprint. Use your PIN.": "Ontgrendelen met je vingerafdruk is mislukt. Gebruik je pincode.",
 "Custom": "Eigen",

@@ -29,6 +29,8 @@ static LOCKED: AtomicBool = AtomicBool::new(false);
 static LEFT_AT: AtomicI64 = AtomicI64::new(0);
 static EXPECT_RETURN: AtomicI64 = AtomicI64::new(0);
 static UNLOCKED_ONCE: AtomicBool = AtomicBool::new(false);
+/// The keyring knows of a lock (see [reconcile]): the lock is on even when lock.json is gone.
+static MARKED: AtomicBool = AtomicBool::new(false);
 
 fn b64() -> base64::engine::GeneralPurpose {
     base64::engine::general_purpose::STANDARD
@@ -140,13 +142,60 @@ fn save_state(s: &LockState) {
     if let Some(d) = p.parent() {
         let _ = std::fs::create_dir_all(d);
     }
-    let _ = std::fs::write(p, serde_json::to_vec(s).unwrap_or_default());
+    // Only for you (0600), through a temporary file and a rename.
+    let _ = crate::data::paths::write_atomic(&p, &serde_json::to_vec(s).unwrap_or_default());
+}
+
+/// Writes the keyring's copy of the lock state (that a lock is set, the wrong-PIN count and wait).
+async fn save_mark() {
+    let st = load_state();
+    let m = crate::data::guard::Mark { on: true, failed: st.failed, wait_ms: st.lockout_remaining_s.max(0) * 1000 };
+    if kr_put("lock-mark", "App lock state", serde_json::to_vec(&m).unwrap_or_default()).await {
+        MARKED.store(true, Ordering::SeqCst);
+    }
+}
+
+/// What [reconcile] takes from the keyring's copy: whether the lock comes back on although the
+/// file says off, and the wrong-PIN count and wait (seconds) that hold: the larger of each.
+fn merge_mark(file_on: bool, failed: u32, wait_s: i64, m: &crate::data::guard::Mark) -> (bool, u32, i64) {
+    (m.on && !file_on, failed.max(m.failed), wait_s.max(m.wait_ms / 1000))
+}
+
+/// Call once at start: brings lock.json and the
+/// keyring's copy in line. A lock the keyring knows of stays on when lock.json was deleted, and the
+/// larger wrong-PIN count and wait win, so deleting the file neither turns the lock off nor resets
+/// the wait. A lock set by a release before this is written to the keyring here. With a keyring
+/// that doesn't answer, lock.json is what counts. True when it turned a lock back on.
+pub async fn reconcile() -> bool {
+    let mut st = load_state();
+    match kr_get("lock-mark").await.map(|b| serde_json::from_slice::<crate::data::guard::Mark>(&b).unwrap_or_default()) {
+        Some(m) if m.on => {
+            MARKED.store(true, Ordering::SeqCst);
+            let (back_on, failed, wait) = merge_mark(st.app_lock, st.failed, st.lockout_remaining_s.max(0), &m);
+            if back_on || failed > st.failed || wait > st.lockout_remaining_s.max(0) {
+                if wait > st.lockout_remaining_s.max(0) {
+                    st.lockout_remaining_s = wait;
+                    st.lockout_base_s = now_s();
+                    st.lockout_boot = boot_id();
+                }
+                st.failed = failed;
+                st.app_lock = true;
+                save_state(&st);
+            }
+            back_on
+        }
+        None if st.app_lock => {
+            save_mark().await;
+            false
+        }
+        _ => false,
+    }
 }
 
 // ---------- Public API ----------
 
 pub fn enabled() -> bool {
-    prefs_load().app_lock
+    prefs_load().app_lock || MARKED.load(Ordering::SeqCst)
 }
 
 pub fn is_open() -> bool {
@@ -186,6 +235,7 @@ pub async fn set_up(pin: String) -> bool {
     p.app_lock = true;
     prefs_save(&p);
     mark_pin_used();
+    save_mark().await;
     UNLOCKED_ONCE.store(true, Ordering::SeqCst);
     true
 }
@@ -208,8 +258,17 @@ pub async fn disable() {
     p.app_lock = false;
     p.app_lock_fingerprint = false;
     prefs_save(&p);
-    *KEY.lock().unwrap() = None;
+    drop_key();
+    kr_delete("lock-mark").await;
+    MARKED.store(false, Ordering::SeqCst);
     LOCKED.store(false, Ordering::SeqCst);
+}
+
+/// The lock key leaves memory, overwritten first.
+fn drop_key() {
+    if let Some(mut k) = KEY.lock().unwrap().take() {
+        crate::data::guard::wipe(&mut k);
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -247,10 +306,16 @@ pub async fn unlock_with_pin(pin: String) -> PinResult {
     match aes_open(&k, &wrapped).and_then(|v| <[u8; 32]>::try_from(v.as_slice()).ok()) {
         Some(key) => {
             let mut st = load_state();
+            let had_failed = st.failed > 1;
             st.failed = 0;
+            st.app_lock = true;
             save_state(&st);
             *KEY.lock().unwrap() = Some(key);
             mark_pin_used();
+            // The keyring's copy is written on the first unlock with this version and after wrong tries.
+            if had_failed || !MARKED.load(Ordering::SeqCst) {
+                save_mark().await;
+            }
             PinResult::Ok
         }
         None => {
@@ -258,6 +323,7 @@ pub async fn unlock_with_pin(pin: String) -> PinResult {
                 let shift = ((fails - MAX_TRIES) / MAX_TRIES).min(5);
                 start_lockout((30i64 << shift).min(900));
             }
+            save_mark().await;
             PinResult::Wrong
         }
     }
@@ -334,7 +400,9 @@ pub async fn unlock_with_fingerprint() -> bool {
 pub async fn reset() {
     kr_delete("lock").await;
     kr_delete("lock-bio").await;
-    *KEY.lock().unwrap() = None;
+    drop_key();
+    kr_delete("lock-mark").await;
+    MARKED.store(false, Ordering::SeqCst);
     let _ = std::fs::remove_file(state_path());
     let mut p = prefs_load();
     p.app_lock = false;
@@ -351,7 +419,7 @@ pub fn lock() {
         return;
     }
     LOCKED.store(true, Ordering::SeqCst);
-    *KEY.lock().unwrap() = None;
+    drop_key();
 }
 
 pub fn unlocked() {
@@ -451,4 +519,19 @@ pub async fn fingerprint_available() -> bool {
         .and_then(|v| v.get::<(Vec<String>,)>())
         .map(|(f,)| !f.is_empty())
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::data::guard::Mark;
+
+    #[test]
+    fn the_keyring_copy_keeps_a_lock_and_its_wait() {
+        // lock.json deleted: the lock comes back on, with the count and the wait the keyring kept.
+        assert_eq!(super::merge_mark(false, 0, 0, &Mark { on: true, failed: 7, wait_ms: 60_000 }), (true, 7, 60));
+        // Both there: nothing is turned on again, and the larger count and wait hold.
+        assert_eq!(super::merge_mark(true, 3, 30, &Mark { on: true, failed: 1, wait_ms: 0 }), (false, 3, 30));
+        // A lock that was turned off has no mark that is "on".
+        assert!(!super::merge_mark(false, 0, 0, &Mark::default()).0);
+    }
 }

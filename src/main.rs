@@ -88,6 +88,8 @@ const HELP: &str = "Usage: reelctrl [FILE|ADDRESS...] [options]
 ";
 
 fn main() -> glib::ExitCode {
+    // No core dumps: they would hold the lock key and whatever is on screen.
+    data::guard::harden_process();
     let _ = rt::rt();
     let _ = gst::init();
     gio::resources_register_include!("reelctrl.gresource").expect("bundled resources");
@@ -95,6 +97,23 @@ fn main() -> glib::ExitCode {
     app.connect_startup(|app| {
         app::set(app);
         events::init();
+        // The app lock's state in the keyring and in the app's files are brought in line, off the
+        // start path (it asks the keyring). A lock taken off by deleting a file comes back on.
+        rt::spawn_local(async {
+            if rt::run(data::lock::reconcile()).await {
+                if let Some(w) = ui::window::Window::current() {
+                    w.show_lock();
+                }
+            }
+        });
+        // The phone locks its screen or goes to sleep: ReelCtrl locks with it, unless it is playing.
+        data::guard::on_screen_lock(|| {
+            if data::lock::enabled() && !player::active().is_some_and(|p| p.is_playing()) {
+                if let Some(w) = ui::window::Window::current() {
+                    w.show_lock();
+                }
+            }
+        });
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/ReelCtrl/icons");
         }

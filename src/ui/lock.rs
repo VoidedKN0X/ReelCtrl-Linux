@@ -273,6 +273,11 @@ fn forgot(win: &Window) {
     confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. ReelCtrl will forget your history, positions and playlists (what the lock protects), reset its settings and turn the app lock off. Your videos and music aren't touched."), t("Reset the app lock"), true, move || {
         let w2 = w.clone();
         rt::spawn_local(async move {
+            // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
+            if !crate::data::guard::phone_password().await {
+                w2.toast(t("Couldn't show the screen lock prompt"));
+                return;
+            }
             rt::run(lock::reset()).await;
             if let Some(p) = crate::player::active() {
                 p.stop();
