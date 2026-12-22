@@ -5,37 +5,25 @@
 //! com.vknxworks.ReelCtrl.Test) has items of its own and never touches the real ones. Passwords for
 //! network shares are kept by GVfs in the same keyring when you ask it to remember them.
 
-use std::collections::HashMap;
+use super::guard::{keyring, Secret};
 
-fn attrs(kind: &str) -> HashMap<&'static str, String> {
-    HashMap::from([("application", crate::app_id().to_string()), ("kind", kind.to_string())])
-}
-
-async fn keyring() -> Option<oo7::Keyring> {
-    // A keyring service that never answers (or waits on a prompt nobody sees) must not hang the
-    // app: 15 seconds, then without it.
-    let wait = std::time::Duration::from_secs(15);
-    let kr = tokio::time::timeout(wait, oo7::Keyring::new()).await.ok()?.ok()?;
-    let _ = tokio::time::timeout(wait, kr.unlock()).await;
-    Some(kr)
+/// A keyring service that never answers (or waits on a prompt nobody sees) must not hang the app:
+/// 15 seconds, then without it.
+async fn ask(kind: &str, what: Secret) -> Option<Option<Vec<u8>>> {
+    tokio::time::timeout(std::time::Duration::from_secs(15), keyring(crate::app_id(), kind, what)).await.ok()?.ok()
 }
 
 /// The secret stored as `kind`, if any.
 pub async fn get(kind: &str) -> Option<Vec<u8>> {
-    let kr = keyring().await?;
-    let items = kr.search_items(&attrs(kind)).await.ok()?;
-    Some(items.first()?.secret().await.ok()?.to_vec())
+    ask(kind, Secret::Get).await?
 }
 
 /// Stores (or replaces) the secret `kind`.
 pub async fn put(kind: &str, label: &str, value: Vec<u8>) -> bool {
-    let Some(kr) = keyring().await else { return false };
-    kr.create_item(label, &attrs(kind), value, true).await.is_ok()
+    ask(kind, Secret::Put { label: label.to_string(), value }).await.is_some()
 }
 
 /// Deletes the secret `kind` (only ever this app id's own items).
 pub async fn delete(kind: &str) {
-    if let Some(kr) = keyring().await {
-        let _ = kr.delete(&attrs(kind)).await;
-    }
+    ask(kind, Secret::Delete).await;
 }

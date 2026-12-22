@@ -44,6 +44,19 @@ impl Window {
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
         let win = adw::ApplicationWindow::builder().application(app).title("ReelCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&toasts).build();
+        // Back in front (or the screen back on): what plays shows its position again at once (the
+        // player leaves the screen alone while nobody can see it).
+        win.connect_realize(|w| {
+            use gtk::gdk::prelude::ToplevelExt;
+            let Some(top) = w.surface().and_then(|s| s.downcast::<gtk::gdk::Toplevel>().ok()) else { return };
+            top.connect_state_notify(|t| {
+                if !t.state().contains(gtk::gdk::ToplevelState::SUSPENDED) {
+                    if let Some(p) = crate::player::active() {
+                        p.changed();
+                    }
+                }
+            });
+        });
         win.connect_close_request(|w| {
             lock::left_app();
             // Music (or a video playing as audio) carries on with the window hidden.
@@ -96,12 +109,17 @@ impl Window {
     pub fn push(&self, p: &adw::NavigationPage) {
         push_when_free(&self.0.nav, p.clone(), 0);
     }
-    /// Messages sit above the floating tab bar while the tabs show, not on it.
+    /// Messages sit above the floating tab bar while the tabs show, not on it; while something plays
+    /// in the background the mini player floats above the bar, and the message goes above that too.
     fn lift_toasts(&self) {
-        if self.0.nav.visible_page().and_then(|p| p.tag()).is_some_and(|t| t == "home") {
-            self.0.toasts.add_css_class("above-bar");
-        } else {
-            self.0.toasts.remove_css_class("above-bar");
+        let home = self.0.nav.visible_page().and_then(|p| p.tag()).is_some_and(|t| t == "home");
+        let mini = home && crate::player::active().is_some_and(|p| p.current().is_some() && !p.shows_video());
+        for (class, on) in [("above-bar", home && !mini), ("above-bar-mini", mini)] {
+            if on {
+                self.0.toasts.add_css_class(class);
+            } else {
+                self.0.toasts.remove_css_class(class);
+            }
         }
     }
     pub fn toast(&self, t: &str) {

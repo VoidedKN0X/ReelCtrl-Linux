@@ -715,6 +715,12 @@ impl Engine {
         }
         let Some(req) = self.req.borrow().clone() else { return false };
         let (paused, speed) = (!self.state.borrow().play_when_ready, self.state.borrow().speed);
+        // A small picture is decoded in software from here on (this video only: the next engine
+        // sets the decoders' ranks again): its seeks are ordinary ones then, in a third of the time.
+        if self.gate.small() {
+            super::diag::log("decoder", "small picture: software from this seek on");
+            set_hw_decoding(false);
+        }
         // At the very beginning too through the gate: it keeps the speed.
         self.load(LoadRequest { start_ms: ms.max(1), paused, audio_track: self.audio_track.get(), subtitle: self.selection.get(), ..req });
         self.state.borrow_mut().speed = speed;

@@ -186,6 +186,14 @@ fn now_ms() -> i64 {
 }
 
 /// The player, while something is loaded.
+/// The window is there and the compositor draws it (not closed, not behind another app, screen on).
+fn on_screen() -> bool {
+    use gtk::gdk::prelude::ToplevelExt;
+    let Some(w) = crate::ui::window::Window::current() else { return false };
+    let w = w.widget();
+    w.is_mapped() && !w.surface().and_then(|s| s.downcast::<gtk::gdk::Toplevel>().ok()).is_some_and(|t| t.state().contains(gtk::gdk::ToplevelState::SUSPENDED))
+}
+
 pub fn active() -> Option<Rc<Player>> {
     CURRENT.try_with(|c| c.borrow().clone()).ok().flatten()
 }
@@ -1245,7 +1253,9 @@ impl Player {
         if st.play_when_ready && !st.ended && now_ms() - self.last_note.get() > 5000 {
             self.note();
         }
-        if st.play_when_ready && !st.ended {
+        // The position on screen moves on; nobody sees it while the window is closed, behind another
+        // app or the screen is off (what changes then - the next song, a pause - reports itself).
+        if st.play_when_ready && !st.ended && on_screen() {
             self.changed();
         }
     }

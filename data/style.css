@@ -155,3 +155,5 @@ scale.player-seek slider { min-width: 16px; min-height: 16px; background: var(--
 .player-audio-tile { min-width: 140px; min-height: 140px; border-radius: 36px; background: #15161A; color: #9A9EA7; }
 /* Messages above the floating tab bar. */
 toastoverlay.above-bar > toast { margin-bottom: 76px; }
+/* ...and above the mini player when it floats over the bar. */
+toastoverlay.above-bar-mini > toast { margin-bottom: 150px; }

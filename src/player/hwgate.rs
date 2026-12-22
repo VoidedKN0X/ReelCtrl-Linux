@@ -29,6 +29,8 @@ pub struct Gate {
     /// A V4L2 decoder is there, its first picture isn't.
     unknown: AtomicBool,
     decoding: AtomicBool,
+    /// The picture is small (up to 854x480): decoding it in software costs little.
+    small: AtomicBool,
 }
 
 impl Gate {
@@ -42,7 +44,7 @@ impl Gate {
         if let Ok(mut d) = self.demuxer.lock() {
             *d = None;
         }
-        for f in [&self.told, &self.hangs, &self.unknown, &self.decoding] {
+        for f in [&self.told, &self.hangs, &self.unknown, &self.decoding, &self.small] {
             f.store(false, SeqCst);
         }
         self.closed.store(self.wanted.load(SeqCst), SeqCst);
@@ -63,6 +65,12 @@ impl Gate {
     /// A flushing seek could hang the decoder: start again at the new position instead.
     pub fn risky(&self) -> bool {
         self.hangs.load(SeqCst) || self.unknown.load(SeqCst)
+    }
+
+    /// The risky video is small enough to decode in software instead (then every seek is an ordinary
+    /// one again, which is quicker than starting over, above all from a server).
+    pub fn small(&self) -> bool {
+        self.hangs.load(SeqCst) && self.small.load(SeqCst)
     }
 
     /// The seek to the start position (answer to [START]), straight to the demuxer: the sinks aren't
@@ -118,12 +126,19 @@ impl Gate {
     fn watch_size(self: &Arc<Self>, el: &gst::Element) {
         let Some(pad) = el.static_pad("src") else { return };
         let gate = self.clone();
-        pad.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+        pad.add_probe(gst::PadProbeType::BUFFER, move |pad, info| {
+            let pad_size = |_: &gst::Buffer, _: &gst::PadProbeInfo| {
+                let caps = pad.current_caps()?;
+                let st = caps.structure(0)?;
+                Some((st.get::<i32>("width").ok()?, st.get::<i32>("height").ok()?))
+            };
             if let Some(gst::PadProbeData::Buffer(b)) = &info.data {
                 // SAFETY: the buffer is borrowed for this call, and its pool (when it has one) lives as
                 // long as it does; from_glib_none takes its own reference.
                 let pool: Option<gst::BufferPool> = unsafe { gst::glib::translate::from_glib_none((*b.as_ptr()).pool) };
                 let size = pool.and_then(|p| p.config().params()).map(|(_, size, _, _)| size as usize).unwrap_or(0);
+                let dims = pad_size(b, info);
+                gate.small.store(dims.is_some_and(|(w, h)| w * h <= 854 * 480), SeqCst);
                 gate.unknown.store(false, SeqCst);
                 // Its size is trimmed now; on the way back to the pool it gets all of its memory again.
                 gate.hangs.store(size > 0 && size != b.maxsize(), SeqCst);
