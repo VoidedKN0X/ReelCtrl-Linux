@@ -347,7 +347,7 @@ fn show_folder(win: &Window, col: &gtk::Box, uri: &str, res: Result<Vec<Entry>, 
     let items: Rc<Vec<Item>> = Rc::new(media.iter().map(|e| Item::from_uri(&e.uri)).collect());
     if !items.is_empty() {
         let head = hbox(8);
-        head.append(&gtk::Label::builder().label(p("{n} file to play", "{n} files to play", items.len() as i64)).xalign(0.0).hexpand(true).css_classes(["ctrl-label"]).build());
+        head.append(&gtk::Label::builder().label(p("{n} file to play", "{n} files to play", items.len() as i64)).xalign(0.0).wrap(true).hexpand(true).css_classes(["ctrl-label"]).build());
         let (w, it) = (win.clone(), items.clone());
         head.append(&pill_button(t("Play all"), move || {
             player::play(it.to_vec(), 0, Options::default());
