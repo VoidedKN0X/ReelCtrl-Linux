@@ -6,5 +6,6 @@ pub mod keys;
 pub mod lock;
 pub mod paths;
 pub mod playlists;
+pub mod reset;
 pub mod resume;
 pub mod settings;

@@ -60,6 +60,8 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     root.set_valign(gtk::Align::Center);
     root.set_halign(gtk::Align::Center);
     root.set_margin_top(24);
+    root.set_margin_start(20);
+    root.set_margin_end(20);
     root.set_margin_bottom(24);
     let badge = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     badge.add_css_class("lock-badge");
@@ -71,7 +73,7 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     root.append(&badge);
     let brand = gtk::Label::builder().label("VKNXWORKS · CTRL").css_classes(["brand"]).build();
     root.append(&brand);
-    let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).build();
+    let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).wrap(true).justify(gtk::Justification::Center).build();
     root.append(&tl);
     let message = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).max_width_chars(32).css_classes(["dim-label"]).build();
     root.append(&message);
@@ -251,6 +253,9 @@ pub fn lock_screen(win: &Window) {
     let p = pad(t("Unlock ReelCtrl"), submit, fingerprint.clone());
     pad_cell.replace(Some(p.clone()));
     p.set_message(if lock::fingerprint_enabled() && lock::pin_required() { t("Enter your PIN. It's needed after a restart and every 72 hours.") } else { t("Enter your PIN") }, false);
+    if crate::data::reset::failed() {
+        p.set_message(t("Not everything could be deleted, so the app lock stays on. Try again."), true);
+    }
     let w = win.clone();
     p.bottom.append(&flat(t("Forgot PIN?"), move |_| forgot(&w)));
     if lock::lockout_remaining() > 0 {
@@ -272,26 +277,21 @@ fn forgot(win: &Window) {
     let w = win.clone();
     confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. ReelCtrl will forget your history, positions and playlists (what the lock protects), reset its settings and turn the app lock off. Your videos and music aren't touched."), t("Reset the app lock"), true, move || {
         let w2 = w.clone();
-        rt::spawn_local(async move {
-            // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
-            if !crate::data::guard::phone_password().await {
-                w2.toast(t("Couldn't show the screen lock prompt"));
-                return;
-            }
-            rt::run(lock::reset()).await;
-            if let Some(p) = crate::player::active() {
-                p.stop();
-            }
-            crate::data::resume::reset();
-            crate::data::playlists::reset();
-            crate::data::settings::reset();
-            let s = crate::data::settings::load();
-            crate::theme::apply(&s.theme);
-            crate::theme::set_options(s.wallpaper_colour, s.reduce_transparency);
-            lock::unlocked();
-            crate::events::emit(crate::events::Event::Settings);
-            crate::media::library::reload();
-            w2.show_main();
+        confirm(w.widget(), t("Delete history and playlists for good?"), t("Everything you watched and heard, where you stopped and every playlist is deleted. Without a backup you made yourself they can't be brought back."), t("Delete"), true, move || {
+            let w3 = w2.clone();
+            rt::spawn_local(async move {
+                // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
+                if !crate::data::guard::phone_password().await {
+                    w3.toast(t("Couldn't show the screen lock prompt"));
+                    return;
+                }
+                if let Some(p) = crate::player::active() {
+                    p.stop();
+                }
+                // Everything is deleted at ReelCtrl's next start, which is now (reset.rs).
+                crate::data::reset::start();
+                w3.toast(t("Something went wrong"));
+            });
         });
     });
 }
@@ -395,7 +395,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
 }
 
 pub fn enable(win: &Window) {
-    flow_page(win, t("Choose an app PIN"), f("At least {n} digits, different from your phone's PIN. If you forget it, you can reset the app lock and ReelCtrl's own settings.", &[("n", &PIN_MIN)]), false, false, Rc::new(|pin| Box::pin(async move { rt::run(lock::set_up(pin)).await })));
+    flow_page(win, t("Choose an app PIN"), f("At least {n} digits, different from your phone's PIN. If you forget it, resetting the app lock deletes your history, positions, playlists and settings.", &[("n", &PIN_MIN)]), false, false, Rc::new(|pin| Box::pin(async move { rt::run(lock::set_up(pin)).await })));
 }
 
 pub fn change(win: &Window) {

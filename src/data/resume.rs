@@ -170,14 +170,6 @@ pub fn clear_history() {
     crate::events::send(crate::events::Event::Progress);
 }
 
-/// Everything goes ("Forgot PIN?").
-pub fn reset() {
-    with(|m| {
-        m.clear();
-        save(m);
-    });
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

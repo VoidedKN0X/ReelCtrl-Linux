@@ -316,6 +316,7 @@ pub async fn unlock_with_pin(pin: String) -> PinResult {
             if had_failed || !MARKED.load(Ordering::SeqCst) {
                 save_mark().await;
             }
+            crate::data::reset::cancel();
             PinResult::Ok
         }
         None => {

@@ -40,7 +40,7 @@
 "Asks before anything is replaced": "Vraagt eerst voordat er iets vervangen wordt",
 "Aspect ratio": "Beeldverhouding",
 "At least {n} digits, different from your phone's PIN.": "Minstens {n} cijfers, anders dan de pincode van je telefoon.",
-"At least {n} digits, different from your phone's PIN. If you forget it, you can reset the app lock and ReelCtrl's own settings.": "Minstens {n} cijfers, anders dan de pincode van je telefoon. Als je ze vergeet, kun je de app-vergrendeling en de eigen instellingen van ReelCtrl resetten.",
+"At least {n} digits, different from your phone's PIN. If you forget it, resetting the app lock deletes your history, positions, playlists and settings.": "Minstens {n} cijfers, anders dan de pincode van je telefoon. Vergeet je de code, dan wist het resetten van de app-vergrendeling je geschiedenis, posities, afspeellijsten en instellingen.",
 "At least {n} digits, separate from your phone's PIN": "Minstens {n} cijfers, los van de pincode van je telefoon",
 "At the end of this item": "Aan het einde hiervan",
 "Audio": "Audio",
@@ -433,5 +433,11 @@
 "{n} songs": "{n} nummers",
 "{n} video": "{n} video",
 "{n} videos": "{n} video's",
-"−{n} s": "−{n} s"
+"−{n} s": "−{n} s",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Niet alles kon gewist worden, dus blijft de app-vergrendeling aan. Probeer opnieuw.",
+"Something went wrong": "Er ging iets mis",
+"Continue": "Doorgaan",
+"Deleting…": "Wissen…",
+"Delete history and playlists for good?": "Geschiedenis en afspeellijsten voorgoed wissen?",
+"Everything you watched and heard, where you stopped and every playlist is deleted. Without a backup you made yourself they can't be brought back.": "Alles wat je bekeek en beluisterde, waar je stopte en elke afspeellijst wordt gewist. Zonder een back-up die je zelf maakte, kun je ze niet terughalen."
 }

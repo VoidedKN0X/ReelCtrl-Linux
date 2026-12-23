@@ -115,14 +115,6 @@ pub fn move_item(id: u64, from: usize, to: usize) {
     });
 }
 
-/// Everything goes ("Forgot PIN?").
-pub fn reset() {
-    with(|l| {
-        l.clear();
-        changed(l);
-    });
-}
-
 /// An extended M3U playlist (UTF-8): #EXTINF lines with length and title, then the address.
 pub fn to_m3u(p: &Playlist) -> String {
     let mut out = String::from("#EXTM3U\n");

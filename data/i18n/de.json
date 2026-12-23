@@ -40,7 +40,7 @@
 "Asks before anything is replaced": "Fragt, bevor etwas ersetzt wird",
 "Aspect ratio": "Seitenverhältnis",
 "At least {n} digits, different from your phone's PIN.": "Mindestens {n} Ziffern, anders als die PIN deines Smartphones.",
-"At least {n} digits, different from your phone's PIN. If you forget it, you can reset the app lock and ReelCtrl's own settings.": "Mindestens {n} Ziffern, anders als die PIN deines Smartphones. Wenn du sie vergisst, kannst du die App-Sperre und die eigenen Einstellungen von ReelCtrl zurücksetzen.",
+"At least {n} digits, different from your phone's PIN. If you forget it, resetting the app lock deletes your history, positions, playlists and settings.": "Mindestens {n} Ziffern, anders als die PIN deines Smartphones. Wenn du sie vergisst, löscht das Zurücksetzen der App-Sperre Verlauf, Positionen, Playlists und Einstellungen.",
 "At least {n} digits, separate from your phone's PIN": "Mindestens {n} Ziffern, getrennt von der PIN deines Smartphones",
 "At the end of this item": "Am Ende dieses Titels",
 "Audio": "Audio",
@@ -433,5 +433,11 @@
 "{n} songs": "{n} Songs",
 "{n} video": "{n} Video",
 "{n} videos": "{n} Videos",
-"−{n} s": "−{n} s"
+"−{n} s": "−{n} s",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, daher bleibt die App-Sperre an. Versuche es noch einmal.",
+"Something went wrong": "Etwas ist schiefgelaufen",
+"Continue": "Weiter",
+"Deleting…": "Wird gelöscht…",
+"Delete history and playlists for good?": "Verlauf und Wiedergabelisten endgültig löschen?",
+"Everything you watched and heard, where you stopped and every playlist is deleted. Without a backup you made yourself they can't be brought back.": "Alles, was du gesehen und gehört hast, wo du aufgehört hast und jede Wiedergabeliste wird gelöscht. Ohne eine selbst angelegte Sicherung lässt sich das nicht zurückholen."
 }

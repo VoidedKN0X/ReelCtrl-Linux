@@ -91,7 +91,8 @@ fn main() -> glib::ExitCode {
     // No core dumps: they would hold the lock key and whatever is on screen.
     data::guard::harden_process();
     let _ = rt::rt();
-    let _ = gst::init();
+    // "Forgot PIN?": what it started is finished before anything shows.
+    data::reset::finish();
     gio::resources_register_include!("reelctrl.gresource").expect("bundled resources");
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE | gio::ApplicationFlags::HANDLES_OPEN).build();
     app.connect_startup(|app| {
