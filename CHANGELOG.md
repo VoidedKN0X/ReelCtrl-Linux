@@ -4,6 +4,10 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.10 (2026-12-23)
+
+Forgot the PIN: your history, positions and playlists are deleted before the lock comes off, asked twice, and an interrupted reset is finished at the next start. The page for choosing a PIN says so. Your videos and music are never touched. French titles of the lock no longer run off the screen.
+
 ## v1.0.9 (2026-12-22)
 
 Internet radio and other streams go by their own name: the song and station show while playing, and Recent streams and History remember the station instead of a piece of its address. A radio address opens the Now playing page instead of a black video page.
