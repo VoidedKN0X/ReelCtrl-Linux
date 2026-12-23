@@ -65,6 +65,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.11" date="2026-12-23">
+      <description>
+        <p>With large text, a folder of music or videos fits the screen in German.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.11</url>
+    </release>
     <release version="1.0.10" date="2026-12-23">
       <description>
         <p>Forgot the PIN: your history, positions and playlists are deleted before the lock comes off, asked twice, and an interrupted reset is finished at the next start. The page for choosing a PIN says so. Your videos and music are never touched. French titles of the lock no longer run off the screen.</p>
