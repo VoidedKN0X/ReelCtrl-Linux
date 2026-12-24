@@ -207,14 +207,11 @@ fn refused(r: PinResult) -> &'static str {
 
 /// The lock screen over the whole window, until the PIN or a fingerprint unlocks it.
 pub fn lock_screen(win: &Window) {
-    let page_cell: Rc<RefCell<Option<adw::NavigationPage>>> = Rc::new(RefCell::new(None));
     let done = {
-        let (w, pc) = (win.clone(), page_cell.clone());
+        let w = win.clone();
         Rc::new(move || {
             lock::unlocked();
-            if let Some(p) = pc.borrow().as_ref() {
-                close_page(w.nav(), p);
-            }
+            crate::ui::cover::hide(w.widget());
             w.unlocked();
         })
     };
@@ -265,14 +262,16 @@ pub fn lock_screen(win: &Window) {
     if crate::data::reset::failed() {
         p.set_message(t("Not everything could be deleted, so the app lock stays on. Try again."), true);
     }
-    let w = win.clone();
-    p.bottom.append(&flat(t("Forgot PIN?"), move |_| forgot(&w)));
+    let (w, p2) = (win.clone(), Rc::downgrade(&p));
+    p.bottom.append(&flat(t("Forgot PIN?"), move |_| {
+        if let Some(p) = p2.upgrade() {
+            forgot(&w, &p);
+        }
+    }));
     if lock::lockout_remaining() > 0 {
         lockout_ticker(&p);
     }
-    let page = adw::NavigationPage::builder().title(t("Locked")).tag("lock").child(&scrolled(&p.root)).can_pop(false).build();
-    page_cell.replace(Some(page.clone()));
-    win.nav().push(&page);
+    crate::ui::cover::show(win.widget(), &scrolled(&p.root));
     p.root.grab_focus();
     if let Some(fp) = fingerprint {
         glib::idle_add_local_once(move || fp());
@@ -282,16 +281,16 @@ pub fn lock_screen(win: &Window) {
 /// "Forgot PIN?": the PIN can't be recovered, and skipping it would make the lock pointless, so
 /// what the lock protects goes: the history and positions, playlists and ReelCtrl's settings, and
 /// the lock is turned off. Your videos and music aren't touched.
-fn forgot(win: &Window) {
-    let w = win.clone();
-    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. ReelCtrl will forget your history, positions and playlists (what the lock protects), reset its settings and turn the app lock off. Your videos and music aren't touched."), t("Reset the app lock"), true, move || {
-        let w2 = w.clone();
-        confirm(w.widget(), t("Delete history and playlists for good?"), t("Everything you watched and heard, where you stopped and every playlist is deleted. Without a backup you made yourself they can't be brought back."), t("Delete"), true, move || {
-            let w3 = w2.clone();
+fn forgot(win: &Window, pad: &Rc<Pad>) {
+    let (w, pad) = (win.clone(), pad.clone());
+    crate::ui::cover::own(|| confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. ReelCtrl will forget your history, positions and playlists (what the lock protects), reset its settings and turn the app lock off. Your videos and music aren't touched."), t("Reset the app lock"), true, move || {
+        let pad = pad.clone();
+        crate::ui::cover::own(|| confirm(w.widget(), t("Delete history and playlists for good?"), t("Everything you watched and heard, where you stopped and every playlist is deleted. Without a backup you made yourself they can't be brought back."), t("Delete"), true, move || {
+            let pad = pad.clone();
             rt::spawn_local(async move {
                 // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
                 if !crate::data::guard::phone_password().await {
-                    w3.toast(t("Couldn't show the screen lock prompt"));
+                    pad.set_message(t("Couldn't show the screen lock prompt"), true);
                     return;
                 }
                 if let Some(p) = crate::player::active() {
@@ -299,10 +298,10 @@ fn forgot(win: &Window) {
                 }
                 // Everything is deleted at ReelCtrl's next start, which is now (reset.rs).
                 crate::data::reset::start();
-                w3.toast(t("Something went wrong"));
+                pad.set_message(t("Something went wrong"), true);
             });
-        });
-    });
+        }));
+    }));
 }
 
 /// A PIN flow page: [steps] decides what happens with each PIN entered.

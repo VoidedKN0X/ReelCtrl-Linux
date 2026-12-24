@@ -10,6 +10,7 @@ pub mod browse;
 pub mod cards;
 pub mod history;
 pub mod home;
+pub mod cover;
 pub mod lock;
 pub mod playlists;
 pub mod release;

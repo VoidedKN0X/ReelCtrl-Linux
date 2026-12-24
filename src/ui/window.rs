@@ -43,7 +43,8 @@ impl Window {
         let nav = adw::NavigationView::new();
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
-        let win = adw::ApplicationWindow::builder().application(app).title("ReelCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&toasts).build();
+        let win = adw::ApplicationWindow::builder().application(app).title("ReelCtrl").default_width(400).default_height(800).width_request(360).height_request(294).build();
+        crate::ui::cover::install(&win, &toasts);
         // Back in front (or the screen back on): what plays shows its position again at once (the
         // player leaves the screen alone while nobody can see it).
         win.connect_realize(|w| {
@@ -86,6 +87,7 @@ impl Window {
                 if lock::needs_unlock() {
                     me.show_lock();
                 }
+                crate::data::away::here();
             }
         });
         // Closed screens are freed (release.rs).
@@ -100,6 +102,10 @@ impl Window {
     }
     pub fn present(&self) {
         self.0.win.set_visible(true);
+        // Locked before it's on the screen again, not once it is.
+        if lock::enabled() && lock::needs_unlock() {
+            self.show_lock();
+        }
         self.0.win.present();
     }
     pub fn widget(&self) -> &adw::ApplicationWindow {
@@ -172,17 +178,10 @@ impl Window {
     }
 
     pub fn show_lock(&self) {
-        if self.0.nav.visible_page().and_then(|p| p.tag()).as_deref() == Some("lock") {
+        if crate::ui::cover::shown(&self.0.win) {
             return;
         }
         lock::lock();
-        // Nothing of the app shows while it's locked: sheets and dialogs close, the video player
-        // leaves (music carries on in the background, as with the screen locked).
-        let mut dialog = self.0.win.visible_dialog();
-        while let Some(d) = dialog {
-            d.force_close();
-            dialog = self.0.win.visible_dialog();
-        }
         crate::media::thumbs::clear();
         crate::ui::lock::lock_screen(self);
     }
