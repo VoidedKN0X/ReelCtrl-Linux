@@ -4,6 +4,13 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.13 (2026-12-24)
+
+the brightness you set by swiping in the player is put back when something else is in front, when ReelCtrl is ended, and at the next start if it was killed or crashed.
+Fixed: a PIN that couldn't be checked because this phone's keyring didn't answer no longer counts as a wrong one, and the app says so.
+Fixed: turning the app lock off can no longer leave a lock that no PIN opens.
+Fixed: the wait after wrong PINs goes on while the app is closed, and doesn't start again.
+
 ## v1.0.12 (2026-12-24)
 
 save the playback log to a file, to attach to a bug report (Settings, with "Save playback diagnostics" on). Turning that switch off now deletes the log.

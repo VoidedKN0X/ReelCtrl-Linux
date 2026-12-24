@@ -92,6 +92,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.13" date="2026-12-24">
+      <description>
+        <p>The brightness you set by swiping in the player is put back when something else is in front, when ReelCtrl is ended, and at the next start if it was killed or crashed.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.13</url>
+    </release>
     <release version="1.0.12" date="2026-12-24">
       <description>
         <p>Save the playback log to a file, to attach to a bug report (Settings, with "Save playback diagnostics" on). Turning that switch off now deletes the log.</p>
