@@ -4,6 +4,10 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.12 (2026-12-24)
+
+save the playback log to a file, to attach to a bug report (Settings, with "Save playback diagnostics" on). Turning that switch off now deletes the log.
+
 ## v1.0.11 (2026-12-23)
 
 With large text, a folder of music or videos fits the screen in German.
