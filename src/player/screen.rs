@@ -143,11 +143,15 @@ pub fn show(p: &Rc<Player>) {
                 if let Some(p) = super::active() {
                     p.set_playing(false);
                 }
+                brightness::in_front(false);
                 w.widget().unfullscreen();
             }
         });
         let w = win.clone();
-        ui.page.connect_shown(move |_| w.widget().fullscreen());
+        ui.page.connect_shown(move |_| {
+            w.widget().fullscreen();
+            brightness::in_front(true);
+        });
     }
     win.push(&ui.page);
     win.widget().fullscreen();
@@ -199,6 +203,11 @@ pub fn show(p: &Rc<Player>) {
     ui.last_poke.set(now_ms());
     refresh(&ui, p);
     ui.root.grab_focus();
+}
+
+/// The player is the page you see.
+pub fn on_top() -> bool {
+    cur().is_some_and(|ui| Window::current().is_some_and(|w| w.nav().visible_page().as_ref() == Some(&ui.page)))
 }
 
 /// Takes the player screen away (the item isn't a video any more, or playback stopped).

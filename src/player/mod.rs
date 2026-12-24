@@ -16,7 +16,7 @@ pub mod engine;
 mod hwgate;
 pub mod mpris;
 mod nowplaying;
-mod screen;
+pub mod screen;
 mod sheets;
 pub mod view;
 

@@ -8,22 +8,23 @@
 use super::guard::{keyring, Secret};
 
 /// A keyring service that never answers (or waits on a prompt nobody sees) must not hang the app:
-/// 15 seconds, then without it.
-async fn ask(kind: &str, what: Secret) -> Option<Option<Vec<u8>>> {
-    tokio::time::timeout(std::time::Duration::from_secs(15), keyring(crate::app_id(), kind, what)).await.ok()?.ok()
+/// 15 seconds, then an error. That is never "there is none": nothing is counted, replaced or
+/// turned off after it.
+async fn ask(kind: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
+    tokio::time::timeout(std::time::Duration::from_secs(15), keyring(crate::app_id(), kind, what)).await.map_err(|_| ())?.map_err(|_| ())
 }
 
-/// The secret stored as `kind`, if any.
-pub async fn get(kind: &str) -> Option<Vec<u8>> {
-    ask(kind, Secret::Get).await?
+/// The secret stored as `kind`, if any. Err: the keyring didn't answer.
+pub async fn get(kind: &str) -> Result<Option<Vec<u8>>, ()> {
+    ask(kind, Secret::Get).await
 }
 
 /// Stores (or replaces) the secret `kind`.
 pub async fn put(kind: &str, label: &str, value: Vec<u8>) -> bool {
-    ask(kind, Secret::Put { label: label.to_string(), value }).await.is_some()
+    ask(kind, Secret::Put { label: label.to_string(), value }).await.is_ok()
 }
 
-/// Deletes the secret `kind` (only ever this app id's own items).
-pub async fn delete(kind: &str) {
-    ask(kind, Secret::Delete).await;
+/// Deletes the secret `kind` (only ever this app id's own items). False: no answer.
+pub async fn delete(kind: &str) -> bool {
+    ask(kind, Secret::Delete).await.is_ok()
 }

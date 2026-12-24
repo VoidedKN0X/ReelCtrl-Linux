@@ -98,6 +98,7 @@ fn main() -> glib::ExitCode {
     app.connect_startup(|app| {
         app::set(app);
         events::init();
+        player::brightness::recover();
         // The app lock's state in the keyring and in the app's files are brought in line, off the
         // start path (it asks the keyring). A lock taken off by deleting a file comes back on.
         rt::spawn_local(async {

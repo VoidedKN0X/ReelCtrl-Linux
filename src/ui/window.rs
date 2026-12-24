@@ -71,6 +71,8 @@ impl Window {
             glib::Propagation::Proceed
         });
         win.connect_is_active_notify(|w| {
+            // The player's brightness only while ReelCtrl is in front.
+            crate::player::brightness::in_front(w.is_active() && crate::player::screen::on_top());
             let Some(me) = Window::current() else { return };
             if !w.is_active() {
                 lock::left_app();

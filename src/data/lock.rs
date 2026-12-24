@@ -44,7 +44,7 @@ fn boot_id() -> String {
     std::fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default().trim().to_string()
 }
 
-async fn kr_get(kind: &str) -> Option<Vec<u8>> {
+async fn kr_get(kind: &str) -> Result<Option<Vec<u8>>, ()> {
     crate::data::keys::get(kind).await
 }
 
@@ -52,7 +52,7 @@ async fn kr_put(kind: &str, label: &str, value: Vec<u8>) -> bool {
     crate::data::keys::put(kind, label, value).await
 }
 
-async fn kr_delete(kind: &str) {
+async fn kr_delete(kind: &str) -> bool {
     crate::data::keys::delete(kind).await
 }
 
@@ -150,7 +150,7 @@ fn save_state(s: &LockState) {
 async fn save_mark() {
     let st = load_state();
     let m = crate::data::guard::Mark { on: true, failed: st.failed, wait_ms: st.lockout_remaining_s.max(0) * 1000 };
-    if kr_put("lock-mark", "App lock state", serde_json::to_vec(&m).unwrap_or_default()).await {
+    if kr_put("lock-mark", "App lock state", crate::data::guard::mark_bytes(&m)).await {
         MARKED.store(true, Ordering::SeqCst);
     }
 }
@@ -165,11 +165,12 @@ fn merge_mark(file_on: bool, failed: u32, wait_s: i64, m: &crate::data::guard::M
 /// keyring's copy in line. A lock the keyring knows of stays on when lock.json was deleted, and the
 /// larger wrong-PIN count and wait win, so deleting the file neither turns the lock off nor resets
 /// the wait. A lock set by a release before this is written to the keyring here. With a keyring
-/// that doesn't answer, lock.json is what counts. True when it turned a lock back on.
+/// that doesn't answer, lock.json is what counts, and nothing is written. True when it turned a lock back on.
 pub async fn reconcile() -> bool {
     let mut st = load_state();
-    match kr_get("lock-mark").await.map(|b| serde_json::from_slice::<crate::data::guard::Mark>(&b).unwrap_or_default()) {
-        Some(m) if m.on => {
+    let Ok(mark) = kr_get("lock-mark").await else { return false };
+    match mark.map(|b| crate::data::guard::mark_from(&b).unwrap_or_default()) {
+        Some((m, again)) if m.on => {
             MARKED.store(true, Ordering::SeqCst);
             let (back_on, failed, wait) = merge_mark(st.app_lock, st.failed, st.lockout_remaining_s.max(0), &m);
             if back_on || failed > st.failed || wait > st.lockout_remaining_s.max(0) {
@@ -181,6 +182,9 @@ pub async fn reconcile() -> bool {
                 st.failed = failed;
                 st.app_lock = true;
                 save_state(&st);
+            }
+            if again {
+                save_mark().await;
             }
             back_on
         }
@@ -250,18 +254,23 @@ pub async fn change_pin(pin: String) -> bool {
     ok
 }
 
-/// Turns the app lock off (after the PIN was checked).
-pub async fn disable() {
-    kr_delete("lock").await;
-    kr_delete("lock-bio").await;
+/// Turns the app lock off (after the PIN was checked). False: the keyring didn't answer, and the lock
+/// is still on. The mark goes first and the keys last: ended halfway, the PIN still opens the lock or
+/// there is none.
+pub async fn disable() -> bool {
+    if !kr_delete("lock-mark").await {
+        return false;
+    }
     let mut p = prefs_load();
     p.app_lock = false;
     p.app_lock_fingerprint = false;
     prefs_save(&p);
     drop_key();
-    kr_delete("lock-mark").await;
     MARKED.store(false, Ordering::SeqCst);
     LOCKED.store(false, Ordering::SeqCst);
+    kr_delete("lock").await;
+    kr_delete("lock-bio").await;
+    true
 }
 
 /// The lock key leaves memory, overwritten first.
@@ -276,6 +285,10 @@ pub enum PinResult {
     Ok,
     Wrong,
     LockedOut,
+    /// The keyring didn't answer, so nothing was checked: not a wrong PIN, and not counted.
+    NoKeyring,
+    /// What the PIN is checked with is gone from the keyring: no PIN can be checked.
+    KeyGone,
 }
 
 /// One PIN check at a time: a second try (say, Enter on a keyboard while the first is still being
@@ -288,17 +301,23 @@ pub async fn unlock_with_pin(pin: String) -> PinResult {
     if lockout_remaining() > 0 {
         return PinResult::LockedOut;
     }
+    // Read first: without it nothing can be checked, so nothing is counted either.
+    let t0 = std::time::Instant::now();
+    let dbg = hook_os!("REELCTRL_DEBUG").is_some();
+    let file = match kr_get("lock").await {
+        Ok(Some(b)) => serde_json::from_slice::<VaultFile>(&b).ok(),
+        Ok(None) => None,
+        Err(()) => return PinResult::NoKeyring,
+    };
+    let Some(file) = file else { return PinResult::KeyGone };
+    if dbg {
+        eprintln!("vault read in {:?}", t0.elapsed());
+    }
+    let (Ok(salt), Ok(wrapped)) = (b64().decode(&file.salt), b64().decode(&file.wrapped)) else { return PinResult::KeyGone };
     let mut st = load_state();
     st.failed += 1;
     let fails = st.failed;
     save_state(&st);
-    let t0 = std::time::Instant::now();
-    let dbg = hook_os!("REELCTRL_DEBUG").is_some();
-    let Some(file) = kr_get("lock").await.and_then(|b| serde_json::from_slice::<VaultFile>(&b).ok()) else { return PinResult::Wrong };
-    if dbg {
-        eprintln!("vault read in {:?}", t0.elapsed());
-    }
-    let (Ok(salt), Ok(wrapped)) = (b64().decode(&file.salt), b64().decode(&file.wrapped)) else { return PinResult::Wrong };
     let k = tokio::task::spawn_blocking(move || kek(&pin, &salt)).await.unwrap_or([0u8; 32]);
     if dbg {
         eprintln!("key derived after {:?}", t0.elapsed());
@@ -391,18 +410,19 @@ pub async fn unlock_with_fingerprint() -> bool {
     if pin_required() || lockout_remaining() > 0 {
         return false;
     }
-    let Some(v) = kr_get("lock-bio").await else { return false };
+    let Ok(Some(v)) = kr_get("lock-bio").await else { return false };
     let Ok(key) = <[u8; 32]>::try_from(v.as_slice()) else { return false };
     *KEY.lock().unwrap() = Some(key);
     true
 }
 
 /// "Forgot PIN?": the vault and its copies go (the history, values and settings are removed by the caller).
-pub async fn reset() {
-    kr_delete("lock").await;
-    kr_delete("lock-bio").await;
+/// False: the keyring didn't answer, and the lock is still on.
+pub async fn reset() -> bool {
+    if !kr_delete("lock-mark").await {
+        return false;
+    }
     drop_key();
-    kr_delete("lock-mark").await;
     MARKED.store(false, Ordering::SeqCst);
     let _ = std::fs::remove_file(state_path());
     let mut p = prefs_load();
@@ -410,6 +430,9 @@ pub async fn reset() {
     p.app_lock_fingerprint = false;
     prefs_save(&p);
     LOCKED.store(false, Ordering::SeqCst);
+    kr_delete("lock").await;
+    kr_delete("lock-bio").await;
+    true
 }
 
 // ---------- Locking and unlocking the app ----------
