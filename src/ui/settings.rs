@@ -131,7 +131,25 @@ fn build(win: &Window, col: &gtk::Box) {
     g.add(&switch_row(t("Keep playing in the background"), Some(t("Leaving the video player carries on with the sound only, with the media controls on the lock screen")), Some("audio-speakers-symbolic"), s.background_video, |on| quiet(|s| s.background_video = on)));
     g.add(&switch_row(t("Keep the screen on"), Some(t("While a video plays")), Some("display-brightness-symbolic"), s.keep_screen_on, |on| quiet(|s| s.keep_screen_on = on)));
     g.add(&switch_row(t("Hardware decoding"), Some(t("Uses the phone's video decoder: cooler and longer on battery. ReelCtrl falls back to software by itself when a video gets stuck. Applies from the next video.")), Some("system-run-symbolic"), s.hardware_decoding, |on| quiet(|s| s.hardware_decoding = on)));
-    g.add(&switch_row(t("Save playback diagnostics"), Some(t("Keeps a small technical log of playback problems (decoders, dropped frames, what ReelCtrl did when a video got stuck; never names or addresses) to attach to a bug report")), Some("text-x-generic-symbolic"), s.playback_diagnostics, |on| quiet(|s| s.playback_diagnostics = on)));
+    g.add(&switch_row(t("Save playback diagnostics"), Some(t("Keeps a small technical log of playback problems (decoders, dropped frames, what ReelCtrl did when a video got stuck; never names or addresses) to attach to a bug report")), Some("text-x-generic-symbolic"), s.playback_diagnostics, |on| {
+        if !on {
+            crate::player::diag::clear();
+        }
+        set(|s| s.playback_diagnostics = on);
+    }));
+    if s.playback_diagnostics {
+        let w = win.clone();
+        g.add(&action_row(t("Save the log to a file"), Some(t("To attach to a bug report")), Some("reelctrl-download-symbolic"), move || {
+            lock::expect_return();
+            let d = gtk::FileDialog::builder().initial_name("reelctrl-playback.log").modal(true).build();
+            let w2 = w.clone();
+            d.save(Some(w.widget()), gio::Cancellable::NONE, move |res| {
+                let Ok(file) = res else { return };
+                let ok = file.replace_contents(crate::player::diag::text().as_bytes(), None, false, gio::FileCreateFlags::REPLACE_DESTINATION, gio::Cancellable::NONE).is_ok();
+                w2.toast(if ok { t("Saved") } else { t("Couldn't save the file") });
+            });
+        }));
+    }
     let w = win.clone();
     g.add(&nav_row(t("Equalizer"), Some(if s.eq_on { crate::player::sheets_preset_name(&s.eq_preset) } else { t("Off") }), Some("multimedia-equalizer-symbolic"), move || w.push(&crate::player::equalizer_page(&w))));
     col.append(&g);

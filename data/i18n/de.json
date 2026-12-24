@@ -439,5 +439,7 @@
 "Continue": "Weiter",
 "Deleting…": "Wird gelöscht…",
 "Delete history and playlists for good?": "Verlauf und Wiedergabelisten endgültig löschen?",
-"Everything you watched and heard, where you stopped and every playlist is deleted. Without a backup you made yourself they can't be brought back.": "Alles, was du gesehen und gehört hast, wo du aufgehört hast und jede Wiedergabeliste wird gelöscht. Ohne eine selbst angelegte Sicherung lässt sich das nicht zurückholen."
+"Everything you watched and heard, where you stopped and every playlist is deleted. Without a backup you made yourself they can't be brought back.": "Alles, was du gesehen und gehört hast, wo du aufgehört hast und jede Wiedergabeliste wird gelöscht. Ohne eine selbst angelegte Sicherung lässt sich das nicht zurückholen.",
+"Save the log to a file": "Das Protokoll in einer Datei speichern",
+"To attach to a bug report": "Zum Anhängen an einen Fehlerbericht"
 }

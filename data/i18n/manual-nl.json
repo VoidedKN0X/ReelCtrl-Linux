@@ -432,5 +432,7 @@
 "{n} songs": "{n} nummers",
 "{n} video": "{n} video",
 "{n} videos": "{n} video's",
-"−{n} s": "−{n} s"
+"−{n} s": "−{n} s",
+"Save the log to a file": "Het logboek in een bestand opslaan",
+"To attach to a bug report": "Om bij een foutmelding te voegen"
 }

@@ -432,5 +432,7 @@
 "{n} songs": "{n} Songs",
 "{n} video": "{n} Video",
 "{n} videos": "{n} Videos",
-"−{n} s": "−{n} s"
+"−{n} s": "−{n} s",
+"Save the log to a file": "Das Protokoll in einer Datei speichern",
+"To attach to a bug report": "Zum Anhängen an einen Fehlerbericht"
 }

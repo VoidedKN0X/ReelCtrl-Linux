@@ -432,5 +432,7 @@
 "{n} songs": "{n} titres",
 "{n} video": "{n} vidéo",
 "{n} videos": "{n} vidéos",
-"−{n} s": "−{n} s"
+"−{n} s": "−{n} s",
+"Save the log to a file": "Enregistrer le journal dans un fichier",
+"To attach to a bug report": "À joindre à un signalement de bug"
 }

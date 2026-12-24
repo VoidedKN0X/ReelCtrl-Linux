@@ -13,15 +13,42 @@
   </developer>
   <description>
     <p>ReelCtrl is a video and music player for your videos and music, network streams and shares, with the gestures, subtitles, equalizer and background playback you know from VLC on Android. It replaces VLC on a Linux phone.</p>
+    <p xml:lang="nl">ReelCtrl is een video- en muziekspeler voor je video's en muziek, netwerkstreams en netwerkmappen, met de gebaren, ondertitels, equalizer en achtergrondweergave die je van VLC op Android kent. Het vervangt VLC op een Linux-telefoon.</p>
+    <p xml:lang="fr">ReelCtrl est un lecteur vidéo et audio pour vos vidéos et votre musique, les flux et les partages réseau, avec les gestes, sous-titres, égaliseur et lecture en arrière-plan que vous connaissez de VLC sur Android. Il remplace VLC sur un téléphone Linux.</p>
+    <p xml:lang="de">ReelCtrl ist ein Video- und Musikplayer für deine Videos und Musik, Netzwerk-Streams und Freigaben, mit den Gesten, Untertiteln, dem Equalizer und der Hintergrundwiedergabe, die du von VLC unter Android kennst. Er ersetzt VLC auf einem Linux-Telefon.</p>
     <p>It works fully offline and only goes online for the streams and network places you open. Written in Rust with GTK 4 and libadwaita, playing through GStreamer.</p>
+    <p xml:lang="nl">Het werkt volledig offline en gaat alleen online voor de streams en netwerkplaatsen die je opent. In Rust geschreven met GTK 4 en libadwaita; het afspelen gebeurt met GStreamer.</p>
+    <p xml:lang="fr">Il fonctionne entièrement hors ligne et ne va en ligne que pour les flux et emplacements réseau que vous ouvrez. Écrit en Rust avec GTK 4 et libadwaita ; la lecture passe par GStreamer.</p>
+    <p xml:lang="de">Er funktioniert vollständig offline und geht nur für die Streams und Netzwerkorte online, die du öffnest. In Rust mit GTK 4 und libadwaita geschrieben, die Wiedergabe läuft über GStreamer.</p>
     <ul>
       <li>Your videos as a grid, with Continue watching</li>
+      <li xml:lang="nl">Je video's als raster, met Verder kijken</li>
+      <li xml:lang="fr">Vos vidéos en grille, avec Reprendre</li>
+      <li xml:lang="de">Deine Videos als Raster, mit Weiterschauen</li>
       <li>Your music by artist, album, song or genre</li>
+      <li xml:lang="nl">Je muziek per artiest, album, nummer of genre</li>
+      <li xml:lang="fr">Votre musique par artiste, album, titre ou genre</li>
+      <li xml:lang="de">Deine Musik nach Künstler, Album, Titel oder Genre</li>
       <li>Background playback and lock screen media controls</li>
+      <li xml:lang="nl">Speelt door op de achtergrond, met bediening op het vergrendelscherm</li>
+      <li xml:lang="fr">Lecture en arrière-plan et commandes sur l'écran de verrouillage</li>
+      <li xml:lang="de">Wiedergabe im Hintergrund und Steuerung auf dem Sperrbildschirm</li>
       <li>Gestures for brightness, volume and seeking</li>
+      <li xml:lang="nl">Gebaren voor helderheid, volume en spoelen</li>
+      <li xml:lang="fr">Gestes pour la luminosité, le volume et la position</li>
+      <li xml:lang="de">Gesten für Helligkeit, Lautstärke und Spulen</li>
       <li>Subtitles, equalizer, speed and A-B repeat</li>
+      <li xml:lang="nl">Ondertitels, equalizer, snelheid en A-B-herhaling</li>
+      <li xml:lang="fr">Sous-titres, égaliseur, vitesse et répétition A-B</li>
+      <li xml:lang="de">Untertitel, Equalizer, Tempo und A-B-Wiederholung</li>
       <li>Network streams and shares</li>
+      <li xml:lang="nl">Netwerkstreams en netwerkmappen</li>
+      <li xml:lang="fr">Flux et partages réseau</li>
+      <li xml:lang="de">Netzwerk-Streams und Freigaben</li>
       <li>Playlists and a queue</li>
+      <li xml:lang="nl">Afspeellijsten en een wachtrij</li>
+      <li xml:lang="fr">Playlists et file d'attente</li>
+      <li xml:lang="de">Playlists und eine Warteschlange</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.ReelCtrl.desktop</launchable>

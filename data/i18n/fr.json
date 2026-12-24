@@ -439,5 +439,7 @@
 "Continue": "Continuer",
 "Deleting…": "Suppression…",
 "Delete history and playlists for good?": "Supprimer définitivement l'historique et les playlists ?",
-"Everything you watched and heard, where you stopped and every playlist is deleted. Without a backup you made yourself they can't be brought back.": "Tout ce que vous avez regardé et écouté, vos positions de lecture et toutes les playlists seront supprimés. Sans une sauvegarde faite par vos soins, rien ne pourra être récupéré."
+"Everything you watched and heard, where you stopped and every playlist is deleted. Without a backup you made yourself they can't be brought back.": "Tout ce que vous avez regardé et écouté, vos positions de lecture et toutes les playlists seront supprimés. Sans une sauvegarde faite par vos soins, rien ne pourra être récupéré.",
+"Save the log to a file": "Enregistrer le journal dans un fichier",
+"To attach to a bug report": "À joindre à un signalement de bug"
 }

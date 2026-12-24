@@ -64,8 +64,8 @@ places you open. English, Dutch, French and German, following the phone's langua
   **hardware decoder** for H.264 and HEVC with a **software fallback** (when a hardware decoder fails or
   gets stuck, the same spot plays again in software), a 30 s buffer for streams, and a **watchdog** that
   never leaves an endless spinner. With **Save playback diagnostics** on (Settings, off by default) a
-  small technical log (no names, addresses or titles) is kept in `~/.local/state/reelctrl/playback.log`
-  to attach to a bug report.
+  small technical log (no names, addresses or titles) is kept in `~/.local/state/reelctrl/playback.log`;
+  **Save the log to a file** puts it where you can attach it to a bug report, and turning the switch off deletes it.
 
 **Streams, network shares, files**
 - **Open a network stream**: http and https files, **HLS** (.m3u8) and **DASH** (.mpd), **RTSP** and

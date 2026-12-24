@@ -39,3 +39,46 @@ pub fn log(event: &str, fields: &str) {
         let _ = writeln!(f, "{now} {event} {fields}");
     }
 }
+
+/// The whole log (the previous file first), to save next to a bug report.
+pub fn text() -> String {
+    let _g = LOCK.lock();
+    text_of(&path())
+}
+
+fn text_of(p: &std::path::Path) -> String {
+    let mut s = format!("ReelCtrl {} for Linux\n", env!("CARGO_PKG_VERSION"));
+    for f in [p.with_extension("log.1"), p.to_path_buf()] {
+        s.push_str(&String::from_utf8_lossy(&std::fs::read(f).unwrap_or_default()));
+    }
+    s
+}
+
+/// Forgets the log (when it's turned off).
+pub fn clear() {
+    let _g = LOCK.lock();
+    clear_of(&path());
+}
+
+fn clear_of(p: &std::path::Path) {
+    let _ = std::fs::remove_file(p.with_extension("log.1"));
+    let _ = std::fs::remove_file(p);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_whole_log_in_order_and_gone_when_turned_off() {
+        let dir = std::env::temp_dir().join(format!("reelctrl-diag-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("playback.log");
+        assert_eq!(super::text_of(&p).lines().count(), 1, "no log yet: only the heading");
+        std::fs::write(p.with_extension("log.1"), "older\n").unwrap();
+        std::fs::write(&p, "newer\n").unwrap();
+        let t = super::text_of(&p);
+        assert!(t.starts_with("ReelCtrl ") && t.ends_with("older\nnewer\n"), "{t}");
+        super::clear_of(&p);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        std::fs::remove_dir(&dir).unwrap();
+    }
+}
