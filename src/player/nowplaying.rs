@@ -26,7 +26,7 @@ fn icon_button(icon: &str, tooltip: &str, css: &[&str], on: impl Fn() + 'static)
         b.add_css_class(c);
     }
     b.connect_clicked(move |_| {
-        crate::app::haptic("button-pressed");
+        crate::app::haptic(crate::haptic::TOUCH);
         on()
     });
     b
@@ -190,20 +190,12 @@ pub fn open_now_playing(win: &Window) {
                 s.set(Some(sc.value() as i64));
             }
         });
-        let g = gtk::GestureClick::builder().button(0).propagation_phase(gtk::PropagationPhase::Capture).build();
-        let s1 = scrub.clone();
-        g.connect_released(move |_, _, _, _| {
-            if let (Some(p), Some(ms)) = (super::active(), s1.take()) {
+        let scrub = scrub.clone();
+        super::bar::when_let_go(&seek, move || {
+            if let (Some(p), Some(ms)) = (super::active(), scrub.take()) {
                 p.seek_to(ms);
             }
         });
-        let s2 = scrub.clone();
-        g.connect_stopped(move |_| {
-            if let (Some(p), Some(ms)) = (super::active(), s2.take()) {
-                p.seek_to(ms);
-            }
-        });
-        seek.add_controller(g);
     }
     let fill = {
         let (title, sub, seek, pos, rem, play, shuffle, repeat, next, video, sleep) = (title.clone(), sub.clone(), seek.clone(), pos.clone(), rem.clone(), play.clone(), shuffle.clone(), repeat.clone(), next.clone(), video.clone(), sleep.clone());

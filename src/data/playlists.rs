@@ -29,20 +29,20 @@ pub struct Playlist {
 
 static LISTS: Mutex<Option<Vec<Playlist>>> = Mutex::new(None);
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     paths::files_dir().join("playlists.json")
 }
 
 fn with<T>(f: impl FnOnce(&mut Vec<Playlist>) -> T) -> T {
     let mut g = LISTS.lock().unwrap();
     if g.is_none() {
-        *g = Some(std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default());
+        *g = Some(crate::intact::load(&path()));
     }
     f(g.as_mut().unwrap())
 }
 
 fn changed(lists: &[Playlist]) {
-    let _ = paths::write_atomic(&path(), &serde_json::to_vec_pretty(lists).unwrap_or_default());
+    let _ = crate::intact::write(&path(), &serde_json::to_vec_pretty(lists).unwrap_or_default());
     crate::events::send(crate::events::Event::Playlists);
 }
 

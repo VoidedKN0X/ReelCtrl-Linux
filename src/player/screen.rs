@@ -457,7 +457,7 @@ fn wire(ui: &Ui, back: gtk::Button, tracks: gtk::Button, options: gtk::Button, r
     let on = |b: &gtk::Button, f: Box<dyn Fn(&Rc<Player>)>| {
         let g = with_player(f);
         b.connect_clicked(move |_| {
-            crate::app::haptic("button-pressed");
+            crate::app::haptic(crate::haptic::TOUCH);
             g();
             if let Some(ui) = cur() {
                 ui.last_poke.set(now_ms());
@@ -517,20 +517,12 @@ fn wire(ui: &Ui, back: gtk::Button, tracks: gtk::Button, options: gtk::Button, r
         });
     }
     {
-        let g = gtk::GestureClick::builder().button(0).propagation_phase(gtk::PropagationPhase::Capture).build();
-        let s1 = ui.scrub.clone();
-        g.connect_released(move |_, _, _, _| {
-            if let (Some(p), Some(ms)) = (super::active(), s1.take()) {
+        let scrub = ui.scrub.clone();
+        super::bar::when_let_go(&ui.seek, move || {
+            if let (Some(p), Some(ms)) = (super::active(), scrub.take()) {
                 p.seek_to(ms);
             }
         });
-        let s2 = ui.scrub.clone();
-        g.connect_stopped(move |_| {
-            if let (Some(p), Some(ms)) = (super::active(), s2.take()) {
-                p.seek_to(ms);
-            }
-        });
-        ui.seek.add_controller(g);
     }
 
     // Tap: controls; double-tap: jump back or forward on the sides, pause in the middle.

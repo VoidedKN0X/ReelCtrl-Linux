@@ -68,13 +68,13 @@ pub fn finish() {
             return false;
         }
         test_kill("erased");
-        settings::reset();
-        lock::reset().await
+        settings::reset() && lock::reset().await
     });
     if !ok {
         FAILED.store(true, Ordering::SeqCst);
         return;
     }
+    crate::intact::forget(&paths::files_dir());
     test_kill("unlocked");
     let _ = std::fs::remove_file(marker());
     sync_dir(&paths::files_dir());
@@ -99,7 +99,7 @@ fn empty(dir: &Path, keep: &[&str]) -> bool {
 /// History, positions, playlists, the library's index and its pictures. The lock's own state stays
 /// until all of it is gone.
 async fn erase() -> bool {
-    empty(&paths::files_dir(), &["lock.json", "reset-started"]) & empty(&paths::cache_dir(), &[])
+    empty(&paths::files_dir(), &["lock.json", "lock.json.copy", "lock.json.tries", "lock.json.writer", "reset-started"]) & empty(&paths::cache_dir(), &[])
 }
 
 /// This program, also while an update is replacing its file.

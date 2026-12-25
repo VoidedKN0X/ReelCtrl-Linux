@@ -434,5 +434,14 @@
 "{n} videos": "{n} Videos",
 "−{n} s": "−{n} s",
 "Save the log to a file": "Das Protokoll in einer Datei speichern",
-"To attach to a bug report": "Zum Anhängen an einen Fehlerbericht"
+"To attach to a bug report": "Zum Anhängen an einen Fehlerbericht",
+"Something saved couldn't be read": "Etwas Gespeichertes konnte nicht gelesen werden",
+"What couldn't be read was not deleted.": "Was nicht gelesen werden konnte, wurde nicht gelöscht.",
+"Settings: some are back to what they were at the start. Check them.": "Einstellungen: Einige sind wieder wie am Anfang. Prüfe sie.",
+"Playlists: some may be missing.": "Playlists: Einige können fehlen.",
+"What you played: some positions may be missing.": "Was du abgespielt hast: Einige Positionen können fehlen.",
+"Waiting for the keyring": "Warten auf den Schlüsselbund",
+"It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and ReelCtrl goes on by itself as soon as it answers.": "Es ist unklar, ob die App-Sperre an ist, weil ihre Datei nicht gelesen werden konnte. Der Schlüsselbund dieses Telefons weiß es, und ReelCtrl macht von selbst weiter, sobald er antwortet.",
+"Unlocked, but this couldn't be saved. Is this phone's storage full?": "Entsperrt, aber das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
+"App lock: what it saved was damaged, so the lock is off now. Set a PIN again.": "App-Sperre: Was sie gespeichert hatte, war beschädigt, deshalb ist die Sperre jetzt aus. Lege wieder eine PIN fest."
 }

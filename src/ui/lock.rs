@@ -17,6 +17,7 @@ use crate::ui::window::Window;
 struct Pad {
     root: gtk::Box,
     message: gtk::Label,
+    room: gtk::Stack,
     dots: gtk::Label,
     pin: RefCell<String>,
     ok: gtk::Button,
@@ -31,6 +32,15 @@ impl Pad {
         self.dots.set_label(&if n == 0 { "·".repeat(PIN_MIN) } else { "●".repeat(n) });
         self.ok.set_visible(n >= PIN_MIN);
         self.finger.set_visible(n < PIN_MIN && self.finger.widget_name() == "on");
+    }
+    /// Keeps the room of the longest of [texts] above the digits, so the keys stay where they are when the text goes
+    /// or changes. (Only the page of a stack that shows is seen or read aloud; its size is that of the largest.)
+    fn keep_room(&self, texts: &[&str]) {
+        for x in texts {
+            let l = gtk::Label::builder().label(*x).wrap(true).justify(gtk::Justification::Center).max_width_chars(32).accessible_role(gtk::AccessibleRole::Presentation).build();
+            l.update_state(&[gtk::accessible::State::Hidden(true)]);
+            self.room.add_child(&l);
+        }
     }
     fn set_message(&self, text: &str, error: bool) {
         self.message.set_label(text);
@@ -76,14 +86,18 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).wrap(true).justify(gtk::Justification::Center).build();
     root.append(&tl);
     let message = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).max_width_chars(32).css_classes(["dim-label"]).build();
-    root.append(&message);
+    message.set_valign(gtk::Align::Start);
+    let room = gtk::Stack::new();
+    room.add_child(&message);
+    room.set_visible_child(&message);
+    root.append(&room);
     let dots = gtk::Label::builder().css_classes(["pin-dots"]).build();
     root.append(&dots);
     let grid = gtk::Grid::builder().row_spacing(10).column_spacing(18).halign(gtk::Align::Center).build();
     let ok = gtk::Button::builder().label(t("OK")).css_classes(["pin-key", "suggested-action"]).build();
     let finger = gtk::Button::builder().icon_name("auth-fingerprint-symbolic").css_classes(["pin-key"]).tooltip_text(t("Use fingerprint")).build();
     finger.set_widget_name(if fingerprint.is_some() { "on" } else { "" });
-    let p = Rc::new(Pad { root, message, dots, pin: RefCell::new(String::new()), ok: ok.clone(), finger: finger.clone(), keys: RefCell::new(vec![]), bottom: vbox(0) });
+    let p = Rc::new(Pad { root, message, room, dots, pin: RefCell::new(String::new()), ok: ok.clone(), finger: finger.clone(), keys: RefCell::new(vec![]), bottom: vbox(0) });
     for (i, d) in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].iter().enumerate() {
         let (r, c) = ((i / 3) as i32, (i % 3) as i32);
         if d.is_empty() {
@@ -105,6 +119,7 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
                 p2.pin.borrow_mut().pop();
             } else if p2.pin.borrow().len() < PIN_MAX {
                 p2.pin.borrow_mut().push_str(&d2);
+                crate::haptic::haptic(crate::app_id(), crate::haptic::TOUCH);
             }
             p2.set_message("", false);
             p2.show_pin();
@@ -205,15 +220,90 @@ fn refused(r: PinResult) -> &'static str {
     }
 }
 
+thread_local! {
+    /// The page that waits for the keyring shows; the number tells one from the next.
+    static WAITING: Cell<u32> = const { Cell::new(0) };
+    static LAST: Cell<u32> = const { Cell::new(0) };
+}
+
+/// It can't be read whether there is a lock, and only the keyring knows: nothing of the app until it says so.
+fn waiting(win: &Window) {
+    let page = adw::StatusPage::builder()
+        .icon_name("system-lock-screen-symbolic")
+        .title(t("Waiting for the keyring"))
+        .description(t("It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and ReelCtrl goes on by itself as soon as it answers."))
+        .build();
+    let again = gtk::Button::builder().label(t("Try again")).css_classes(["pill", "suggested-action"]).halign(gtk::Align::Center).build();
+    page.set_child(Some(&again));
+    let nr = LAST.with(|l| l.replace(l.get() + 1)) + 1;
+    WAITING.with(|w| w.set(nr));
+    again.connect_clicked(move |b| {
+        b.set_sensitive(false);
+        let b = b.clone();
+        rt::spawn_local(async move {
+            crate::data::guard::ask_again();
+            ask_keyring(nr).await;
+            b.set_sensitive(true);
+        });
+    });
+    crate::ui::cover::show(win.widget(), &page);
+    rt::spawn_local(async move {
+        let mut wait = 3;
+        while WAITING.with(|w| w.get()) == nr {
+            glib::timeout_future_seconds(wait).await;
+            wait = (wait * 2).min(15);
+            ask_keyring(nr).await;
+        }
+    });
+}
+
+/// Asks the keyring about the lock, while page [nr] still waits.
+async fn ask_keyring(nr: u32) {
+    if WAITING.with(|w| w.get()) == nr {
+        settled(rt::run(lock::reconcile()).await);
+    }
+}
+
+/// The keyring was asked about the lock; [turned_on]: it is on because of what the keyring said.
+pub fn settled(turned_on: bool) {
+    let Some(win) = Window::current() else {
+        if turned_on {
+            lock::lock();
+        }
+        return;
+    };
+    let win = &win;
+    if !lock::asking() && WAITING.with(|w| w.replace(0)) != 0 {
+        if lock::enabled() {
+            lock_screen(win);
+        } else {
+            unlock(win);
+        }
+    } else if turned_on {
+        win.show_lock();
+    }
+    // (The lock's file may have turned out to be damaged only now, and what was found before waited.)
+    crate::ui::window::tell_unreadable(win.widget());
+}
+
+fn unlock(win: &Window) {
+    lock::unlocked();
+    crate::ui::cover::hide(win.widget());
+    win.unlocked();
+    if lock::take_unsaved() {
+        win.toast(t("Unlocked, but this couldn't be saved. Is this phone's storage full?"));
+    }
+    crate::ui::window::tell_unreadable(win.widget());
+}
+
 /// The lock screen over the whole window, until the PIN or a fingerprint unlocks it.
 pub fn lock_screen(win: &Window) {
+    if lock::asking() {
+        return waiting(win);
+    }
     let done = {
         let w = win.clone();
-        Rc::new(move || {
-            lock::unlocked();
-            crate::ui::cover::hide(w.widget());
-            w.unlocked();
-        })
+        Rc::new(move || unlock(&w))
     };
     let pad_cell: Rc<RefCell<Option<Rc<Pad>>>> = Rc::new(RefCell::new(None));
     let submit: Rc<dyn Fn(String)> = {
@@ -230,6 +320,7 @@ pub fn lock_screen(win: &Window) {
                         p2.clear();
                         p2.set_enabled(true);
                         p2.set_message(refused(r), true);
+                        crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                         if lock::lockout_remaining() > 0 {
                             lockout_ticker(&p2);
                         }
@@ -258,6 +349,11 @@ pub fn lock_screen(win: &Window) {
     });
     let p = pad(t("Unlock ReelCtrl"), submit, fingerprint.clone());
     pad_cell.replace(Some(p.clone()));
+    // (Not of the one for a key that is gone: no PIN helps then.)
+    p.keep_room(&[&f("Too many tries. Try again in {seconds} s", &[("seconds", &99999)]), refused(PinResult::NoKeyring)]);
+    if lock::fingerprint_enabled() {
+        p.keep_room(&[t("Couldn't unlock with your fingerprint. Use your PIN."), t("Enter your PIN. It's needed after a restart and every 72 hours.")]);
+    }
     p.set_message(if lock::fingerprint_enabled() && lock::pin_required() { t("Enter your PIN. It's needed after a restart and every 72 hours.") } else { t("Enter your PIN") }, false);
     if crate::data::reset::failed() {
         p.set_message(t("Not everything could be deleted, so the app lock stays on. Try again."), true);
@@ -357,6 +453,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                             }
                         } else {
                             p2.set_message(refused(r), true);
+                            crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                             if lock::lockout_remaining() > 0 {
                                 lockout_ticker(&p2);
                             }
@@ -367,6 +464,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                     p.clear();
                     if lock::too_easy(&pin) {
                         p.set_message(t("Too easy to guess. Try a less obvious PIN."), true);
+                        crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                         return;
                     }
                     first.replace(pin);
@@ -379,6 +477,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                         first.borrow_mut().clear();
                         step.set(1);
                         p.set_message(t("The PINs didn't match. Start again."), true);
+                        crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                         return;
                     }
                     do_finish(pin);
@@ -387,6 +486,10 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
         })
     };
     let p = pad(title, submit, None);
+    p.keep_room(&[&intro, t("Too easy to guess. Try a less obvious PIN."), t("The PINs didn't match. Start again."), t("Couldn't save the PIN. Try again.")]);
+    if verify_current {
+        p.keep_room(&[&f("Too many tries. Try again in {seconds} s", &[("seconds", &99999)]), refused(PinResult::NoKeyring), t("This phone's keyring didn't answer, so the lock is still on. Try again.")]);
+    }
     p.set_message(if verify_current { t("Enter your current PIN") } else { &intro }, false);
     pad_cell.replace(Some(p.clone()));
     let page = adw::NavigationPage::builder().title(title).child(&{

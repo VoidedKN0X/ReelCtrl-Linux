@@ -8,6 +8,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::glib;
 
+use crate::i18n::t;
 use crate::data::lock;
 
 /// Something to open once ReelCtrl is unlocked.
@@ -135,7 +136,7 @@ impl Window {
         let toast = adw::Toast::new("");
         // Fewer characters a line when the text is large, or the message is measured wider than the screen,
         // too low for its lines, and the first and last line are cut off.
-        let chars = (34.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+        let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
         let label = gtk::Label::builder().label(t).wrap(t.chars().count() > chars as usize).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
@@ -164,6 +165,10 @@ impl Window {
         if lock::enabled() && lock::is_locked() {
             self.show_lock();
         }
+        // (Read first: that is what finds the damage.)
+        crate::data::playlists::all();
+        crate::data::resume::all();
+        tell_unreadable(self.widget());
     }
 
     pub fn show_main(&self) {
@@ -242,4 +247,18 @@ fn push_when_free(nav: &adw::NavigationView, p: adw::NavigationPage, tries: u32)
             }
         }
     }
+}
+
+/// Says once what of the app's own files couldn't be read.
+pub fn tell_unreadable(win: &impl IsA<gtk::Widget>) {
+    // Behind the app lock the note stays where it is: unlocking calls this again.
+    if win.as_ref().downcast_ref::<adw::ApplicationWindow>().is_some_and(crate::ui::cover::shown) {
+        return;
+    }
+    crate::ui::unreadable::tell(win, &[
+        (crate::data::playlists::path(), t("Playlists: some may be missing.")),
+        (crate::data::resume::path(), t("What you played: some positions may be missing.")),
+        (crate::data::settings::path(), t("Settings: some are back to what they were at the start. Check them.")),
+        (crate::data::lock::lost_file(), t("App lock: what it saved was damaged, so the lock is off now. Set a PIN again.")),
+    ]);
 }

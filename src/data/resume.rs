@@ -47,14 +47,14 @@ impl Record {
 
 static DB: Mutex<Option<HashMap<String, Record>>> = Mutex::new(None);
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     paths::files_dir().join("progress.json")
 }
 
 fn with<T>(f: impl FnOnce(&mut HashMap<String, Record>) -> T) -> T {
     let mut g = DB.lock().unwrap();
     if g.is_none() {
-        let list: Vec<Record> = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let list: Vec<Record> = crate::intact::load(&path());
         *g = Some(list.into_iter().map(|r| (r.uri.clone(), r)).collect());
     }
     f(g.as_mut().unwrap())
@@ -64,7 +64,7 @@ fn save(map: &HashMap<String, Record>) {
     let mut list: Vec<&Record> = map.values().collect();
     list.sort_by_key(|r| std::cmp::Reverse(r.last_ms));
     list.truncate(KEEP);
-    let _ = paths::write_atomic(&path(), &serde_json::to_vec(&list).unwrap_or_default());
+    let _ = crate::intact::write(&path(), &serde_json::to_vec(&list).unwrap_or_default());
 }
 
 pub fn get(uri: &str) -> Option<Record> {

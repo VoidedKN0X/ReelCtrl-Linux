@@ -114,8 +114,8 @@ pub fn clickable(w: gtk::Widget, on: impl Fn() + 'static, menu: impl Fn(&gtk::Wi
     {
         let (m, b) = (menu.clone(), btn.clone());
         lp.connect_pressed(move |g, _, _| {
+            crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
             g.set_state(gtk::EventSequenceState::Claimed);
-            crate::app::haptic("button-pressed");
             m(b.upcast_ref());
         });
     }
@@ -153,8 +153,8 @@ pub fn media_row(m: &Media, sub: &str, rec: Option<&Record>, on: impl Fn() + 'st
     let lp = gtk::GestureLongPress::new();
     let r2 = r.clone();
     lp.connect_pressed(move |g, _, _| {
+        crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
         g.set_state(gtk::EventSequenceState::Claimed);
-        crate::app::haptic("button-pressed");
         menu(r2.upcast_ref());
     });
     r.add_controller(lp);

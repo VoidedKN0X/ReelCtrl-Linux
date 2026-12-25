@@ -10,12 +10,15 @@
 //! fresh engine (in software when the hardware decoder was the one stuck), then gives up with a
 //! message and "Try again".
 
+mod bar;
 pub mod brightness;
 pub mod diag;
 pub mod engine;
+mod hand;
 mod hwgate;
 pub mod mpris;
 mod nowplaying;
+mod place;
 pub mod screen;
 mod sheets;
 pub mod view;
@@ -442,6 +445,7 @@ impl Player {
         match name {
             "screenshot" => eprintln!("reelctrl: test: screenshot {:?}", self.screenshot()),
             "speed" => self.set_speed(num()),
+            "again" => e.test_again(),
             "audioonly" => self.set_audio_only(true),
             "video" => self.set_audio_only(false),
             "ab" => eprintln!("reelctrl: test: ab {:?}", self.ab_step()),

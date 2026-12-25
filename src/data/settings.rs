@@ -146,7 +146,7 @@ impl Default for Settings {
 
 static CACHE: Mutex<Option<Settings>> = Mutex::new(None);
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     paths::config_dir().join("settings.json")
 }
 
@@ -190,7 +190,7 @@ pub fn load() -> Settings {
     if let Some(s) = c.as_ref() {
         return s.clone();
     }
-    let s: Settings = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let s: Settings = crate::intact::load(&path());
     let s = clean(s);
     *c = Some(s.clone());
     s
@@ -203,7 +203,7 @@ pub fn update(f: impl FnOnce(&mut Settings)) -> Settings {
     f(&mut s);
     let s = clean(s);
     *CACHE.lock().unwrap() = Some(s.clone());
-    let _ = paths::write_atomic(&path(), &serde_json::to_vec_pretty(&s).unwrap_or_default());
+    let _ = crate::intact::write(&path(), &serde_json::to_vec_pretty(&s).unwrap_or_default());
     s
 }
 
@@ -217,9 +217,19 @@ pub fn name_stream(url: &str, name: &str) {
     }
 }
 
-/// Back to the defaults ("Forgot PIN?").
-pub fn reset() {
-    update(|s| *s = Settings::default());
+/// Back to the defaults ("Forgot PIN?"). False: the old ones are still there.
+pub fn reset() -> bool {
+    if !erase(&path()) {
+        return false;
+    }
+    *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Settings::default());
+    true
+}
+
+/// [file] and what was set aside of it are off the disk. False: something is still there.
+fn erase(file: &std::path::Path) -> bool {
+    let gone = std::fs::remove_file(file).is_ok() || file.symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    gone && file.parent().is_none_or(crate::intact::forget)
 }
 
 pub fn lock_name(seconds: i64) -> &'static str {
@@ -259,6 +269,29 @@ pub const EQ_PRESETS: [(&str, [f64; 10]); 18] = [
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_that_cannot_be_deleted_are_told() {
+        // (Root may do everything: this thread becomes a user without rights.)
+        unsafe extern "C" {
+            fn setfsuid(uid: u32) -> i32;
+        }
+        unsafe { setfsuid(65534) };
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("reset-reel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("settings.json");
+        std::fs::write(&f, "{}").unwrap();
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o500)).unwrap();
+        assert!(std::fs::write(d.join("x"), "x").is_err(), "the folder can be written, so this proves nothing");
+        assert!(!erase(&f));
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(erase(&f) && !f.exists());
+        // Nothing there is fine too.
+        assert!(erase(&f));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn cleans_bad_values() {

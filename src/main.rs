@@ -37,7 +37,9 @@ macro_rules! hook_os {
 mod app;
 mod data;
 mod events;
+mod haptic;
 mod i18n;
+mod intact;
 mod media;
 mod player;
 mod rt;
@@ -91,6 +93,8 @@ fn main() -> glib::ExitCode {
     // No core dumps: they would hold the lock key and whatever is on screen.
     data::guard::harden_process();
     let _ = rt::rt();
+    // How the lock's file is, before anything is written.
+    data::lock::init();
     // "Forgot PIN?": what it started is finished before anything shows.
     data::reset::finish();
     gio::resources_register_include!("reelctrl.gresource").expect("bundled resources");
@@ -102,11 +106,7 @@ fn main() -> glib::ExitCode {
         // The app lock's state in the keyring and in the app's files are brought in line, off the
         // start path (it asks the keyring). A lock taken off by deleting a file comes back on.
         rt::spawn_local(async {
-            if rt::run(data::lock::reconcile()).await {
-                if let Some(w) = ui::window::Window::current() {
-                    w.show_lock();
-                }
-            }
+            ui::lock::settled(rt::run(data::lock::reconcile()).await);
         });
         // The phone locks its screen or goes to sleep: ReelCtrl locks with it, unless it is playing.
         data::guard::on_screen_lock(|| {
