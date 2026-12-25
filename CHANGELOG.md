@@ -4,6 +4,10 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.14 (2026-12-25)
+
+After dragging the bar, a film or song goes to where you let go. A film used to stop at a place earlier along the drag, while the bar and the time stood still at the end of it. A quick double tap on forward no longer stops the picture: in a 1080p film it stood still for about 12 seconds before it started again. A video now pauses when the app lock or another app covers it; before, it kept playing behind the lock, where nothing of it was shown or saved (with "Keep playing in the background" on it goes on, as before). A damaged settings, playlist or history file is kept under another name and you are told once; it used to be treated as empty. If the app lock can't be read, the app asks for the lock first. A sound service that doesn't answer no longer freezes the app. The lock covers the whole window, open dialogs too, and opening a menu no longer counts as leaving. The PIN keys stay where they are when a message appears. Buttons and PIN keys give a short vibration, if your phone's feedback settings allow it. If a jump in a film never ends, the film is opened again at the wanted place with its sound track, subtitle and speed (tried with a test command only).
+
 ## v1.0.13 (2026-12-24)
 
 the brightness you set by swiping in the player is put back when something else is in front, when ReelCtrl is ended, and at the next start if it was killed or crashed.
