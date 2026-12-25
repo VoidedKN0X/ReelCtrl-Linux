@@ -134,7 +134,7 @@ pub fn show(p: &Rc<Player>) {
         });
         id.replace(Some(h));
     }
-    // Covered (the lock screen, a page on top): pauses; back on top: full screen again.
+    // Covered (a page on top, the lock): pauses; back on top: full screen again.
     {
         let w = win.clone();
         ui.page.connect_hidden(move |pg| {
@@ -152,6 +152,22 @@ pub fn show(p: &Rc<Player>) {
             w.widget().fullscreen();
             brightness::in_front(true);
         });
+        let (w, w2) = (win.clone(), win.clone());
+        crate::ui::covered::watch(
+            &ui.page,
+            move || {
+                // (With "Keep playing in the background" it goes on.)
+                if let Some(p) = super::active().filter(|_| !crate::data::settings::load().background_video) {
+                    p.set_playing(false);
+                }
+                brightness::in_front(false);
+                w.widget().unfullscreen();
+            },
+            move || {
+                w2.widget().fullscreen();
+                brightness::in_front(true);
+            },
+        );
     }
     win.push(&ui.page);
     win.widget().fullscreen();
@@ -207,7 +223,7 @@ pub fn show(p: &Rc<Player>) {
 
 /// The player is the page you see.
 pub fn on_top() -> bool {
-    cur().is_some_and(|ui| Window::current().is_some_and(|w| w.nav().visible_page().as_ref() == Some(&ui.page)))
+    cur().is_some_and(|ui| Window::current().is_some_and(|w| !crate::ui::cover::shown(w.widget()) && w.nav().visible_page().as_ref() == Some(&ui.page)))
 }
 
 /// Takes the player screen away (the item isn't a video any more, or playback stopped).

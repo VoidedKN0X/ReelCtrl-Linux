@@ -11,6 +11,7 @@ pub mod cards;
 pub mod history;
 pub mod home;
 pub mod cover;
+pub mod covered;
 pub mod lock;
 pub mod playlists;
 pub mod release;
