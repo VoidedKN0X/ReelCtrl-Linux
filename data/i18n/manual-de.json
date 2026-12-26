@@ -1,4 +1,5 @@
 {
+"Touch the fingerprint sensor": "Berühre den Fingerabdrucksensor",
 "+{n} s": "+{n} s",
 "A at {a}. Tap at the end of the part to set B": "A bei {a}. Am Ende des Abschnitts tippen, um B zu setzen",
 "A set. Set B where the part ends": "A gesetzt. Setze B dort, wo der Abschnitt endet",
@@ -443,5 +444,6 @@
 "Waiting for the keyring": "Warten auf den Schlüsselbund",
 "It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and ReelCtrl goes on by itself as soon as it answers.": "Es ist unklar, ob die App-Sperre an ist, weil ihre Datei nicht gelesen werden konnte. Der Schlüsselbund dieses Telefons weiß es, und ReelCtrl macht von selbst weiter, sobald er antwortet.",
 "Unlocked, but this couldn't be saved. Is this phone's storage full?": "Entsperrt, aber das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
-"App lock: what it saved was damaged, so the lock is off now. Set a PIN again.": "App-Sperre: Was sie gespeichert hatte, war beschädigt, deshalb ist die Sperre jetzt aus. Lege wieder eine PIN fest."
+"App lock: what it saved was damaged, so the lock is off now. Set a PIN again.": "App-Sperre: Was sie gespeichert hatte, war beschädigt, deshalb ist die Sperre jetzt aus. Lege wieder eine PIN fest.",
+"This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?"
 }

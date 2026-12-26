@@ -41,9 +41,11 @@ fn with<T>(f: impl FnOnce(&mut Vec<Playlist>) -> T) -> T {
     f(g.as_mut().unwrap())
 }
 
-fn changed(lists: &[Playlist]) {
-    let _ = crate::intact::write(&path(), &serde_json::to_vec_pretty(lists).unwrap_or_default());
+/// False: it couldn't be saved, which is said (saved.rs).
+fn changed(lists: &[Playlist]) -> bool {
+    let ok = crate::saved::json(&lists, |b| crate::intact::write(&path(), b));
     crate::events::send(crate::events::Event::Playlists);
+    ok
 }
 
 pub fn all() -> Vec<Playlist> {
@@ -54,13 +56,12 @@ pub fn get(id: u64) -> Option<Playlist> {
     with(|l| l.iter().find(|p| p.id == id).cloned())
 }
 
-/// A new playlist; returns its id.
-pub fn create(name: &str, items: Vec<Entry>) -> u64 {
+/// A new playlist. False: it couldn't be saved.
+pub fn create(name: &str, items: Vec<Entry>) -> bool {
     with(|l| {
         let id = l.iter().map(|p| p.id).max().unwrap_or(0) + 1;
         l.push(Playlist { id, name: name.trim().to_string(), items, created_ms: paths::now_ms() });
-        changed(l);
-        id
+        changed(l)
     })
 }
 
@@ -80,15 +81,13 @@ pub fn delete(id: u64) {
     });
 }
 
-/// Adds entries at the end; returns how many.
-pub fn add(id: u64, items: Vec<Entry>) -> usize {
+/// Adds entries at the end. False: it couldn't be saved.
+pub fn add(id: u64, items: Vec<Entry>) -> bool {
     with(|l| {
-        let n = items.len();
         if let Some(p) = l.iter_mut().find(|p| p.id == id) {
             p.items.extend(items);
         }
-        changed(l);
-        n
+        changed(l)
     })
 }
 

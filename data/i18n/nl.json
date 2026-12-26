@@ -1,4 +1,5 @@
 {
+ "Touch the fingerprint sensor": "Raak de vingerafdruksensor aan",
 "What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Wat deze telefoon bewaarde om je pincode mee te controleren is weg, dus geen enkele pincode kan nog worden gecontroleerd. Je pincode is niet fout. Met \"Pincode vergeten?\" begin je opnieuw.",
 "This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "De sleutelbos van deze telefoon antwoordde niet, dus de pincode kon niet worden gecontroleerd. Probeer het opnieuw.",
 "This phone's keyring didn't answer, so the lock is still on. Try again.": "De sleutelbos van deze telefoon antwoordde niet, dus de vergrendeling staat nog aan. Probeer het opnieuw.",
@@ -453,5 +454,6 @@
 "Waiting for the keyring": "Wachten op de sleutelbos",
 "It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and ReelCtrl goes on by itself as soon as it answers.": "Het is niet duidelijk of de app-vergrendeling aanstaat, omdat het bestand ervan niet gelezen kon worden. De sleutelbos van deze telefoon weet het, en ReelCtrl gaat vanzelf verder zodra die antwoordt.",
 "Unlocked, but this couldn't be saved. Is this phone's storage full?": "Ontgrendeld, maar dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?",
-"App lock: what it saved was damaged, so the lock is off now. Set a PIN again.": "App-vergrendeling: wat ervan was opgeslagen, was beschadigd, dus de vergrendeling staat nu uit. Stel opnieuw een pincode in."
+"App lock: what it saved was damaged, so the lock is off now. Set a PIN again.": "App-vergrendeling: wat ervan was opgeslagen, was beschadigd, dus de vergrendeling staat nu uit. Stel opnieuw een pincode in.",
+"This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?"
 }

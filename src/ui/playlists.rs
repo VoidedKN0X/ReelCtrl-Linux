@@ -65,7 +65,9 @@ pub fn new_playlist(win: &Window, items: Vec<Entry>) {
     let w = win.clone();
     ask_text(win.widget(), t("New playlist"), None, "", t("Name"), t("Make"), move |name| {
         let n = items.len();
-        playlists::create(&name, items.clone());
+        if !playlists::create(&name, items.clone()) {
+            return;
+        }
         w.toast(&if n > 0 { f("Added to {name}", &[("name", &name)]) } else { f("Made {name}", &[("name", &name)]) });
     });
 }
@@ -82,9 +84,11 @@ pub fn add_to_playlist(win: &Window, items: Vec<Entry>) {
         if id == 0 {
             new_playlist(&w, items.clone());
         } else {
-            playlists::add(id, items.clone());
+            let ok = playlists::add(id, items.clone());
             let name = playlists::get(id).map(|p| p.name).unwrap_or_default();
-            w.toast(&f("Added to {name}", &[("name", &name)]));
+            if ok {
+                w.toast(&f("Added to {name}", &[("name", &name)]));
+            }
         }
     });
 }
@@ -114,7 +118,9 @@ fn import(win: &Window) {
             return;
         }
         let name = name.unwrap_or_else(|| file.basename().and_then(|b| b.file_stem().map(|s| s.to_string_lossy().to_string())).unwrap_or_else(|| t("Playlist").to_string()));
-        playlists::create(&name, items.clone());
+        if !playlists::create(&name, items.clone()) {
+            return;
+        }
         w.toast(&f("Imported {name}: {count}", &[("name", &name), ("count", &p("{n} item", "{n} items", items.len() as i64))]));
     });
 }

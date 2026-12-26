@@ -43,6 +43,7 @@ mod intact;
 mod media;
 mod player;
 mod rt;
+mod saved;
 mod theme;
 mod ui;
 

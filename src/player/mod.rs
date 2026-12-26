@@ -1244,6 +1244,7 @@ impl Player {
         }
         let e = self.engine();
         diag::log("error", &format!("pos={}s {}", e.state().position_ms / 1000, e.diag_stats()));
+        diag::decoder_said();
         let Some(item) = self.current() else { return };
         // The phone's hardware decoder gave up on this video (its VP9 decoder does on some files):
         // the same spot again, decoded in software. The next video tries the hardware again.
@@ -1400,6 +1401,7 @@ impl Player {
         let step = self.recoveries.get();
         let action = if step < 2 { "restart" } else { "give-up" };
         diag::log("watchdog", &format!("reason={reason} action={action} pos={}s busy={stuck}ms no_progress={idle}ms {}", st.position_ms / 1000, e.diag_stats()));
+        diag::decoder_said();
         self.recoveries.set(step + 1);
         if reason != "network" && !self.software_only.get() && (e.uses_hw_decoder() || step > 0) {
             self.software_only.set(true);

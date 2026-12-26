@@ -326,12 +326,14 @@ fn backup_group(win: &Window, col: &gtk::Box) {
                     let when: String = b.created_at.clone().unwrap_or_else(|| "?".into()).chars().take(10).collect();
                     let w3 = w2.clone();
                     confirm(w2.widget(), t("Restore these settings?"), &f("Saved on {date}. This replaces your playback, gesture, subtitle, equalizer and look settings, library folders and network places. \"Lock again\" can only get stricter; the app lock and your PIN don't change.", &[("date", &when)]), t("Restore"), false, move || {
-                        let s = settings::update(|s| *s = backup::apply(&b, s));
+                        let (s, ok) = settings::change(|s| *s = backup::apply(&b, s));
                         crate::theme::apply(&s.theme);
                         crate::theme::set_options(s.wallpaper_colour, s.reduce_transparency);
                         events::emit(Event::Settings);
                         library::reload();
-                        w3.toast(t("Settings restored"));
+                        if ok {
+                            w3.toast(t("Settings restored"));
+                        }
                     });
                 }
             }
@@ -347,9 +349,12 @@ fn privacy_group(win: &Window, col: &gtk::Box, s: &settings::Settings) {
     g.add(&action_row(t("Clear history"), Some(t("Forgets what you played, where you left off and recent streams")), Some("edit-clear-all-symbolic"), move || {
         let w2 = w.clone();
         confirm(w.widget(), t("Clear the history?"), t("What you played, where you left off and recent streams are forgotten. Played marks stay."), t("Clear"), true, move || {
-            resume::clear_history();
-            set(|s| s.recent_streams.clear());
-            w2.toast(t("History cleared"));
+            let gone = resume::clear_history();
+            let ok = settings::change(|s| s.recent_streams.clear()).1;
+            events::emit(Event::Settings);
+            if gone && ok {
+                w2.toast(t("History cleared"));
+            }
         });
     }));
     let w = win.clone();
@@ -367,18 +372,30 @@ fn privacy_group(win: &Window, col: &gtk::Box, s: &settings::Settings) {
         let fp = switch_row(t("Unlock with fingerprint"), Some(t("Checked by the phone's fingerprint reader (fprintd). The PIN is still needed after a restart and every 72 hours.")), Some("auth-fingerprint-symbolic"), fp_on, {
             let w = win.clone();
             move |on| {
-                let w = w.clone();
-                rt::spawn_local(async move {
-                    if !on {
-                        rt::run(lock::disable_fingerprint()).await;
+                if !on {
+                    rt::spawn_local(async { rt::run(lock::disable_fingerprint()).await });
+                    return;
+                }
+                // (Left without the PIN: this page is built again, with the row off.)
+                let (w2, at) = (w.clone(), lock::locks());
+                crate::ui::lock::before_fingerprint(&w, std::rc::Rc::new(move || {
+                    if lock::locks() != at {
                         return;
                     }
-                    let ok = lock::verify_fingerprint().await && rt::run(lock::enable_fingerprint()).await;
-                    if !ok {
-                        w.toast(t("Couldn't set up fingerprint unlock"));
+                    // Confirm your fingerprint once before it can unlock.
+                    let w = w2.clone();
+                    w.toast(t("Touch the fingerprint sensor"));
+                    rt::spawn_local(async move {
+                        let ok = lock::verify_fingerprint_since(at).await && rt::run(lock::enable_fingerprint()).await;
+                        if lock::locks() != at {
+                            return;
+                        }
+                        if !ok {
+                            w.toast(t("Couldn't set up fingerprint unlock"));
+                        }
                         events::emit(Event::Settings);
-                    }
-                });
+                    });
+                }));
             }
         });
         if !fp_on {

@@ -207,6 +207,7 @@ impl Engine {
     pub fn new(hw: bool) -> anyhow_lite::Result<Rc<Engine>> {
         // Set up with the first video, not before the app's first window (16 ms on the phone).
         gst::init().map_err(|_| anyhow_lite::Error("gstreamer"))?;
+        super::diag::watch_decoder();
         set_hw_decoding(hw);
         let playbin = gst::ElementFactory::make("playbin").build().map_err(|_| anyhow_lite::Error("playbin"))?;
         let sink = gst::ElementFactory::make("gtk4paintablesink").build().map_err(|_| anyhow_lite::Error("gtk4paintablesink"))?;

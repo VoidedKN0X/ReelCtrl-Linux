@@ -349,8 +349,9 @@ pub fn open_queue(win: &Window) {
         let items: Vec<_> = p.queue().iter().map(|i| i.to_entry()).collect();
         let w2 = w.clone();
         ask_text(w.widget(), t("Save as playlist"), None, "", t("Name"), t("Save"), move |name| {
-            crate::data::playlists::create(&name, items.clone());
-            w2.toast(&f("Saved as {name}", &[("name", &name)]));
+            if crate::data::playlists::create(&name, items.clone()) {
+                w2.toast(&f("Saved as {name}", &[("name", &name)]));
+            }
         });
     }));
     tv.add_top_bar(&bar.hb);

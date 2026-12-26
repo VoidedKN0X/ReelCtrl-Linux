@@ -60,11 +60,11 @@ fn with<T>(f: impl FnOnce(&mut HashMap<String, Record>) -> T) -> T {
     f(g.as_mut().unwrap())
 }
 
-fn save(map: &HashMap<String, Record>) {
+fn save(map: &HashMap<String, Record>) -> bool {
     let mut list: Vec<&Record> = map.values().collect();
     list.sort_by_key(|r| std::cmp::Reverse(r.last_ms));
     list.truncate(KEEP);
-    let _ = crate::intact::write(&path(), &serde_json::to_vec(&list).unwrap_or_default());
+    crate::saved::json(&list, |b| crate::intact::write(&path(), b))
 }
 
 pub fn get(uri: &str) -> Option<Record> {
@@ -158,16 +158,18 @@ pub fn forget(uri: &str) {
 }
 
 /// "Clear history": the history and positions go, played marks stay.
-pub fn clear_history() {
-    with(|m| {
+/// False: it couldn't be saved.
+pub fn clear_history() -> bool {
+    let ok = with(|m| {
         m.retain(|_, r| r.played);
         for r in m.values_mut() {
             r.last_ms = 0;
             r.position_ms = 0;
         }
-        save(m);
+        save(m)
     });
     crate::events::send(crate::events::Event::Progress);
+    ok
 }
 
 #[cfg(test)]

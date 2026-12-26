@@ -10,7 +10,7 @@
 //!   on the monotonic clock and survives restarting the app or the phone.
 
 use std::sync::{LazyLock, Mutex};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use aes_gcm::aead::{Aead, KeyInit};
 use base64::Engine;
@@ -407,12 +407,20 @@ pub async fn reset() -> bool {
 
 // ---------- Locking and unlocking the app ----------
 
+/// How often the app was locked: a request from before that has ended.
+static LOCKS: AtomicU32 = AtomicU32::new(0);
+
+pub fn locks() -> u32 {
+    LOCKS.load(Ordering::SeqCst)
+}
+
 /// Locks now: the key leaves memory.
 pub fn lock() {
     if !enabled() {
         return;
     }
     LOCKED.store(true, Ordering::SeqCst);
+    LOCKS.fetch_add(1, Ordering::SeqCst);
     drop_key();
 }
 
@@ -438,6 +446,16 @@ pub fn needs_unlock() -> bool {
 
 /// Fingerprint check through fprintd (net.reactivated.Fprint), when the phone has it.
 pub async fn verify_fingerprint() -> bool {
+    verify_until(|| false).await
+}
+
+/// The same for a request made when the app had been locked `at` times: it ends when the lock comes on, and the reader is
+/// free again.
+pub async fn verify_fingerprint_since(at: u32) -> bool {
+    verify_until(move || locks() != at).await && locks() == at
+}
+
+async fn verify_until(left: impl Fn() -> bool) -> bool {
     use gtk::gio;
     let Ok(conn) = gio::bus_get_future(gio::BusType::System).await else { return false };
     let Ok(dev) = conn
@@ -464,7 +482,14 @@ pub async fn verify_fingerprint() -> bool {
     });
     let started = conn.call_future(Some("net.reactivated.Fprint"), &path, iface, "VerifyStart", Some(&("any",).into()), None, gio::DBusCallFlags::NONE, 5000).await.is_ok();
     let ok = if started {
-        gtk::glib::future_with_timeout(std::time::Duration::from_secs(30), rx.recv()).await.ok().and_then(|r| r.ok()).unwrap_or(false)
+        let start = std::time::Instant::now();
+        loop {
+            match gtk::glib::future_with_timeout(std::time::Duration::from_millis(200), rx.recv()).await {
+                Ok(r) => break r.unwrap_or(false),
+                Err(_) if left() || start.elapsed().as_secs() >= 30 => break false,
+                Err(_) => {}
+            }
+        }
     } else {
         false
     };

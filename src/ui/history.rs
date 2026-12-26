@@ -64,7 +64,9 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let bar = BackBar::new(t("History"), None);
     let w = win.clone();
     bar.pack_end(&square_button("edit-clear-all-symbolic", t("Clear history"), move || {
-        confirm(w.widget(), t("Clear the history?"), t("What you played and where you left off are forgotten. Played marks stay."), t("Clear"), true, resume::clear_history);
+        confirm(w.widget(), t("Clear the history?"), t("What you played and where you left off are forgotten. Played marks stay."), t("Clear"), true, || {
+            resume::clear_history();
+        });
     }));
     tv.add_top_bar(&bar.hb);
     tv.set_content(Some(&scrolled(&content)));
