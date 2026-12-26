@@ -123,9 +123,9 @@ pub fn tracks_sheet(p: &Rc<Player>) {
     if video {
         body.append(&sheet_label(t("Subtitles")));
         let sel = e.subtitle();
-        let text = e.text_tracks();
+        let file = e.file_text();
+        let text: Vec<_> = e.text_tracks().into_iter().filter(|tr| Some(tr.index) != file).collect();
         let sub_file = p.sub_file.borrow().clone();
-        let n_embedded = text.len() as i32 - if sub_file.is_some() { 1 } else { 0 };
         let mut items: Vec<(String, Option<String>, bool, Box<dyn Fn()>)> = vec![];
         {
             let (pw, close) = (Rc::downgrade(p), close.clone());
@@ -141,9 +141,9 @@ pub fn tracks_sheet(p: &Rc<Player>) {
                 }),
             ));
         }
-        for (n, tr) in text.iter().enumerate().filter(|(_, tr)| tr.index < n_embedded) {
+        for (n, tr) in text.iter().enumerate() {
             let (title, sub) = track_label(tr, n);
-            let (pw, idx, close) = (Rc::downgrade(p), tr.index, close.clone());
+            let (pw, idx, close) = (Rc::downgrade(p), n as i32, close.clone());
             items.push((
                 title,
                 sub,

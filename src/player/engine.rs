@@ -44,7 +44,7 @@ pub struct EngineState {
     pub advances: u64,
 }
 
-/// Which subtitle shows: off, or the nth text track (an added file is the last one).
+/// Which subtitle shows: off, the nth of the film's own text tracks, or the file.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SubSelection {
     Off,
@@ -114,12 +114,16 @@ pub struct Engine {
     req: RefCell<Option<LoadRequest>>,
     pending_seek: Cell<Option<i64>>,
     /// The start seek (the gate's, which Hand doesn't know of) is on its way: until this goes, the place is where it leads.
-    starting: RefCell<Option<Jump>>,
+    starting: RefCell<Option<(i64, Jump)>>,
     /// The load that the pipeline was started for; 0 until it is.
     started: Cell<u64>,
     pending_tracks: Cell<bool>,
     selection: Cell<SubSelection>,
     audio_track: Cell<Option<i32>>,
+    /// The tracks were chosen while it's paused: they are switched once it plays.
+    tracks_wait: Cell<bool>,
+    /// The sound and text tracks playbin was last told, by its own numbers.
+    switched: Cell<(Option<i32>, Option<i32>)>,
     overlays: RefCell<Vec<glib::WeakRef<gst::Element>>>,
     style: Cell<(f64, u32)>,
     sub_delay_ms: Cell<i64>,
@@ -233,6 +237,8 @@ impl Engine {
             pending_tracks: Cell::new(false),
             selection: Cell::new(SubSelection::Off),
             audio_track: Cell::new(None),
+            tracks_wait: Cell::new(false),
+            switched: Cell::new((None, None)),
             overlays: RefCell::new(vec![]),
             style: Cell::new((1.0, 0xFFFFFF)),
             sub_delay_ms: Cell::new(0),
@@ -340,6 +346,8 @@ impl Engine {
         if let Some(h) = self.hand.borrow().as_ref() {
             h.seek_with(ms, speed, gst::SeekFlags::ACCURATE);
         }
+        // The subtitle file goes along with this one: the start's own would take it back.
+        self.starting.take();
     }
 
     /// Where it is, without waiting for the answer (place.rs).
@@ -403,7 +411,7 @@ impl Engine {
     /// For tests: what Hand does when a seek doesn't end. (It holds the place meanwhile.)
     pub fn test_again(&self) {
         let ms = self.state().position_ms;
-        self.starting.replace(self.hand.borrow().as_ref().map(|h| h.place.jump(ms)));
+        self.starting.replace(self.hand.borrow().as_ref().map(|h| (ms, h.place.jump(ms))));
         self.run(|pb| {
             let _ = pb.set_state(gst::State::Ready);
             let _ = pb.set_state(gst::State::Paused);
@@ -469,6 +477,8 @@ impl Engine {
         self.set_show_preroll(req.start_ms <= 0);
         self.gate.want(req.start_ms > 0 && req.video);
         self.pending_tracks.set(true);
+        self.tracks_wait.set(false);
+        self.switched.set((None, None));
         {
             let mut s = self.state.borrow_mut();
             let advances = s.advances;
@@ -479,7 +489,8 @@ impl Engine {
         if let Ok(mut l) = self.elements.lock() {
             l.clear();
         }
-        let (uri, suburi) = (req.uri.clone(), req.suburi.clone());
+        // The file only while it's chosen: next to it, the film's own track sometimes shows the file's lines.
+        let (uri, suburi) = (req.uri.clone(), req.suburi.clone().filter(|_| req.subtitle == SubSelection::External));
         let video = req.video;
         self.req.replace(Some(req));
         let flags = self.flags(video);
@@ -492,6 +503,7 @@ impl Engine {
         }
         self.run(move |_| {
             gate.stopped();
+            gate.with_file(suburi.is_some());
             let (done, wait) = std::sync::mpsc::channel();
             if starts.send_blocking(Start { generation, uri, suburi, flags, offset, done }).is_ok() {
                 // Nothing else touches the pipeline until the main loop has started it.
@@ -526,11 +538,15 @@ impl Engine {
     fn apply_tracks(&self) {
         let audio = self.audio_track.get().filter(|a| *a >= 0 && *a < self.playbin.property::<i32>("n-audio"));
         let n_text: i32 = self.playbin.property("n-text");
-        let text = match self.selection.get() {
-            SubSelection::Off => None,
-            SubSelection::Track(i) => Some(i).filter(|i| *i < n_text),
-            SubSelection::External => Some(n_text - 1).filter(|i| *i >= 0),
-        };
+        let text = text_track(self.selection.get(), self.file_text(), n_text);
+        // Not while it stays paused: GStreamer's switch waits for the next piece of the new track, and a jump before
+        // that never comes back (seen with GStreamer 1.28.10, each time).
+        let now = self.will_play();
+        self.tracks_wait.set(!now);
+        let (audio, text) = if now { (audio, text) } else { (None, None) };
+        if now {
+            self.switched.set((audio, text));
+        }
         // Only the tracks: playbin's flags are set when loading (changing them while it plays
         // rebuilds the sinks, which stalled the window).
         self.run(move |pb| {
@@ -588,7 +604,13 @@ impl Engine {
                 }
             }
             MessageView::AsyncDone(_) => {
-                self.starting.take();
+                if let Some((ms, _)) = self.starting.take() {
+                    let (gate, speed) = (self.gate.clone(), self.state.borrow().speed);
+                    self.run(move |_| {
+                        let sent = gate.seek_subtitles(speed, ms);
+                        super::diag::log("started", &format!("at={ms} subtitles_sent={sent}"));
+                    });
+                }
                 if self.pending_seek.get().is_none() {
                     self.set_show_preroll(true);
                 }
@@ -613,7 +635,7 @@ impl Engine {
                     self.gate.open();
                     return;
                 };
-                self.starting.replace(self.hand.borrow().as_ref().map(|h| h.place.jump(ms)));
+                self.starting.replace(self.hand.borrow().as_ref().map(|h| (ms, h.place.jump(ms))));
                 // (Nothing from before the place gets through the gate. Paused, its picture is the only one that comes.)
                 self.set_show_preroll(true);
                 let (gate, speed) = (self.gate.clone(), self.state.borrow().speed);
@@ -639,6 +661,9 @@ impl Engine {
                     }
                     if sc.current() == gst::State::Playing {
                         self.state.borrow_mut().buffering = false;
+                        if self.tracks_wait.get() {
+                            self.apply_tracks();
+                        }
                     }
                     if sc.pending() == gst::State::VoidPending && sc.current() >= gst::State::Paused {
                         self.update_target();
@@ -666,6 +691,12 @@ impl Engine {
         }
     }
 
+    /// Nothing keeps it from playing now.
+    fn will_play(&self) -> bool {
+        let s = self.state.borrow();
+        s.play_when_ready && self.pending_seek.get().is_none() && (self.buffering_pct.get() >= 100 || self.is_live.get()) && !s.ended
+    }
+
     /// Playing or paused as wanted (paused while buffering).
     fn update_target(&self) {
         let s = self.state.borrow().clone();
@@ -673,8 +704,8 @@ impl Engine {
             return;
         }
         // Not before the start position is reached.
-        let want = if s.play_when_ready && self.pending_seek.get().is_none() && (self.buffering_pct.get() >= 100 || self.is_live.get()) && !s.ended { gst::State::Playing } else { gst::State::Paused };
-        let playing = want == gst::State::Playing;
+        let playing = self.will_play();
+        let want = if playing { gst::State::Playing } else { gst::State::Paused };
         self.want_playing.store(playing, Ordering::SeqCst);
         let (_, cur, pending) = self.playbin.state(gst::ClockTime::ZERO);
         let heading = if pending == gst::State::VoidPending { cur } else { pending };
@@ -746,9 +777,26 @@ impl Engine {
         self.changed();
     }
 
+    /// A track was switched and playbin still says the one before, with the film paused by now (it comes with the next
+    /// piece of the new one). A jump would never come back from there (seen with GStreamer 1.28.10, each time).
+    /// (Films only: of songs the next one may be in already.)
+    fn between_tracks(&self) -> bool {
+        if !self.req.borrow().as_ref().is_some_and(|r| r.video) {
+            return false;
+        }
+        let old = |name: &str, told: Option<i32>| told.is_some_and(|t| self.playbin.property::<i32>(name) != t);
+        let (audio, text) = self.switched.get();
+        let plays = self.will_play() && self.playbin.current_state() == gst::State::Playing;
+        !plays && (old("current-audio", audio) || old("current-text", text))
+    }
+
     /// Goes to `ms` by starting this file again there, when a flushing seek could hang its decoder
     /// (hwgate.rs); with the tracks and the speed as they are now.
     fn restart_at(&self, ms: i64) -> bool {
+        if self.between_tracks() {
+            self.load_at(ms);
+            return true;
+        }
         if !self.gate.risky() {
             return false;
         }
@@ -812,11 +860,21 @@ impl Engine {
     pub fn text_tracks(&self) -> Vec<TrackInfo> {
         self.tracks("get-text-tags", "n-text")
     }
+    /// Which text track is the subtitle file's. (playbin lists it with the film's own ones, as the first; the name of
+    /// the stream tells what it came from.)
+    pub fn file_text(&self) -> Option<i32> {
+        self.req.borrow().as_ref().and_then(|r| r.suburi.as_ref())?;
+        let id = |signal: &str, i: i32| self.playbin.emit_by_name::<Option<gst::Pad>>(signal, &[&i]).and_then(|p| p.stream_id());
+        let film = id("get-video-pad", 0).or_else(|| id("get-audio-pad", 0))?;
+        (0..self.playbin.property::<i32>("n-text")).find(|i| id("get-text-pad", *i).is_some_and(|x| !same_source(&x, &film)))
+    }
     pub fn video_tracks(&self) -> Vec<TrackInfo> {
         self.tracks("get-video-tags", "n-video")
     }
     pub fn current_audio(&self) -> i32 {
-        self.playbin.property("current-audio")
+        // (Chosen, and not switched to yet: playbin still says the one before.)
+        let chosen = self.audio_track.get().filter(|_| self.tracks_wait.get() || self.pending_tracks.get());
+        chosen.unwrap_or_else(|| self.playbin.property("current-audio"))
     }
     pub fn subtitle(&self) -> SubSelection {
         self.selection.get()
@@ -834,7 +892,7 @@ impl Engine {
 
     pub fn select_audio(&self, track: i32) {
         self.audio_track.set(Some(track));
-        self.run(move |pb| pb.set_property("current-audio", track));
+        self.apply_tracks();
     }
 
     /// What was loaded last (to load it again elsewhere or with other tracks).
@@ -954,6 +1012,20 @@ fn opened_again(old: gst::State, now: gst::State) -> bool {
     old == gst::State::Paused && now == gst::State::Ready
 }
 
+/// playbin's number for the chosen subtitles, with the subtitle file's own track at `file` between the film's.
+fn text_track(sel: SubSelection, file: Option<i32>, count: i32) -> Option<i32> {
+    match sel {
+        SubSelection::Off => None,
+        SubSelection::Track(i) => Some(if file.is_some_and(|f| f <= i) { i + 1 } else { i }).filter(|i| *i < count),
+        SubSelection::External => file,
+    }
+}
+
+/// Whether two streams come from the same file: "<file>/<stream>".
+fn same_source(a: &str, b: &str) -> bool {
+    a.split('/').next() == b.split('/').next()
+}
+
 fn set_flags(pb: &gst::Element, flags: Option<(u32, glib::Type)>) {
     if let Some(v) = flags.and_then(|(bits, ty)| glib::Value::from(bits).transform_with_type(ty).ok()) {
         pb.set_property_from_value("flags", &v);
@@ -982,6 +1054,24 @@ pub mod tracing_lite {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_subtitle_file_is_told_from_the_films_own_tracks() {
+        // As GStreamer 1.28 names them.
+        let film = "8a21/001:13182780647623627719";
+        assert!(same_source("8a21/004:14887610236781224660", film));
+        assert!(!same_source("3471eaee15cc4911da326c12", film));
+        assert!(!same_source("3471eaee15cc4911da326c12", "c1d17dfef57ff1e28364/001"));
+        // The film's second track, without the file, with it as the first, and as the last.
+        let own = SubSelection::Track(1);
+        assert_eq!(text_track(own, None, 2), Some(1));
+        assert_eq!(text_track(own, Some(0), 3), Some(2));
+        assert_eq!(text_track(own, Some(2), 3), Some(1));
+        assert_eq!(text_track(own, Some(0), 2), None);
+        assert_eq!(text_track(SubSelection::External, Some(0), 3), Some(0));
+        assert_eq!(text_track(SubSelection::External, None, 2), None);
+        assert_eq!(text_track(SubSelection::Off, Some(0), 3), None);
+    }
 
     #[test]
     fn only_a_reopening_is_heard_as_one() {

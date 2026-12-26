@@ -898,12 +898,11 @@ impl Player {
         self.changed();
     }
 
-    /// Off, an embedded track, or the subtitle file. Turning subtitles on or off loads the item
-    /// again where it is (a moment's pause); switching between tracks happens in place.
+    /// Off, an embedded track, or the subtitle file. Switching between the film's own tracks happens in
+    /// place; everything else loads the item again where it is (a moment's pause).
     pub fn select_subtitle(self: &Rc<Self>, sel: SubSelection) {
         let e = self.engine();
-        let was_on = e.subtitle() != SubSelection::Off;
-        if was_on == (sel != SubSelection::Off) {
+        if e.subtitle() == sel || matches!((e.subtitle(), sel), (SubSelection::Track(_), SubSelection::Track(_))) {
             e.select_subtitle(sel);
             self.changed();
             return;
