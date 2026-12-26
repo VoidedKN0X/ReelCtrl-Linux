@@ -92,6 +92,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.17" date="2026-12-26">
+      <description>
+        <p>ReelCtrl now says so when something can't be saved, for example because the phone's storage is full, and no longer says "History cleared" or "Saved as" when it wasn't. Turning on fingerprint unlock asks for your PIN first. With "Save playback diagnostics" on, the log now also keeps the last lines of the video decoder when a video fails or gets stuck, without file names or addresses; off, nothing is collected. Tried on the phone with test videos: a setting that couldn't be saved, playing and jumping with the diagnostics on, going on where you left off, and the update from 1.0.16 with a PIN. A decoder that really fails, and clearing the history or saving a playlist on a full phone, were not tried on the phone. The fingerprint part was tried with a stand-in reader, not with a real finger.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.17</url>
+    </release>
     <release version="1.0.16" date="2026-12-26">
       <description>
         <p>Separate .ass and .ssa subtitle files show their lines. They could be chosen before, but nothing appeared (seen with an .ass file). The words and their times are shown, lines that overlap one below the other; styles, positions and drawings are left out. Seen on a phone from the start of a film, after dragging the bar, after resuming, after switching subtitles off and on, and with a 16 MB file of 100,000 lines (larger files aren't read). Files in UTF-8, UTF-16 and Windows-1252 are read; other old encodings, and the last two on a phone, were not tried. Fixed: After a jump, the lines of a separate subtitle file could come too late or too early by the whole jump, until the next one (seen once by eye; a script on a phone found it after 6 of 68 single or paired jumps with 1.0.15 and an .srt file, and never in 307 jumps with this version, .srt and .ass). If a jump of the subtitle file ever takes longer than two seconds, no lines are shown until the next one (only seen in an automatic test). When the phone's video decoder fails, ReelCtrl goes on with that video in software, as before; now the next video uses the hardware again, instead of staying in software until the player was closed. (Once in these jumps the decoder did stop, and ReelCtrl went on by itself with the right lines; it isn't known whether the jumps caused it: once in 489 jumps with the new code, never in 220 with the old.)</p>
