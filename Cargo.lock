@@ -1403,6 +1403,7 @@ dependencies = [
  "aes-gcm",
  "async-channel",
  "base64",
+ "futures-util",
  "gio",
  "glib-build-tools",
  "gstreamer",

@@ -101,7 +101,7 @@ pub fn video_tile(m: &Media, rec: Option<&Record>, w: i32, on: impl Fn() + 'stat
     title.set_width_request(w);
     b.append(&title);
     let sub = if m.meta.height > 0 { format!("{}p · {}", m.meta.height.min(m.meta.width), crate::ui::util::size(m.size)) } else { crate::ui::util::size(m.size) };
-    b.append(&gtk::Label::builder().label(sub).xalign(0.0).css_classes(["mono", "dim-label", "caption"]).build());
+    b.append(&gtk::Label::builder().label(sub).xalign(0.0).max_width_chars(1).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["mono", "dim-label", "caption"]).build());
     clickable(b.upcast(), on, menu)
 }
 

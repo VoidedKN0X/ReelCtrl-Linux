@@ -677,7 +677,15 @@ pub fn equalizer_page(_win: &Window) -> adw::NavigationPage {
         b.append(&val);
         b.append(&sc);
         let name = if *hz >= 1000 { format!("{}k", (*hz as f64 / 1000.0).round()) } else { hz.to_string() };
-        b.append(&gtk::Label::builder().label(name).css_classes(["mono", "caption", "dim-label"]).build());
+        let under = gtk::Label::builder().label(name).css_classes(["mono", "caption", "dim-label"]).build();
+        // Ten bands side by side: their numbers stay small in large text.
+        if crate::ui::widgets::large_text() {
+            let small = gtk::pango::AttrList::new();
+            small.insert(gtk::pango::AttrFloat::new_scale(0.65));
+            val.set_attributes(Some(&small));
+            under.set_attributes(Some(&small));
+        }
+        b.append(&under);
         bands.append(&b);
         sliders.borrow_mut().push(sc);
     }

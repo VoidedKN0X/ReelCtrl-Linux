@@ -105,6 +105,9 @@ struct LockState {
     app_lock: bool,
     #[serde(default)]
     fingerprint: bool,
+    /// The fingers enrolled when that was turned on (fprint::fingers): with others, only the PIN opens the app.
+    #[serde(default)]
+    fingers: String,
 }
 
 /// The lock's own switches (kept with its state, not in the exportable settings file).
@@ -122,6 +125,11 @@ fn prefs_load() -> LockPrefs {
 /// Fingerprint unlock is on.
 pub fn fingerprint_enabled() -> bool {
     prefs_load().app_lock_fingerprint
+}
+
+/// The fingers that may open the app; empty until the first unlock with this version (a release before didn't note them).
+pub fn known_fingers() -> String {
+    FILE.state().fingers.clone()
 }
 
 impl Record for LockState {
@@ -251,6 +259,10 @@ async fn store_pin(pin: &str, key: &[u8; 32]) -> bool {
 
 /// Turns the app lock on with [pin].
 pub async fn set_up(pin: String) -> bool {
+    // (Never over a lock that is on.)
+    if enabled() {
+        return false;
+    }
     let mut key = [0u8; 32];
     rand::thread_rng().fill_bytes(&mut key);
     if !store_pin(&pin, &key).await {
@@ -281,10 +293,24 @@ pub async fn change_pin(pin: String) -> bool {
 /// is still on. The mark goes first and the keys last: ended halfway, the PIN still opens the lock or
 /// there is none.
 pub async fn disable() -> bool {
+    turn_off(|| true).await
+}
+
+/// The same for a request made when the app had been locked `at` times: when the lock came on meanwhile, it stays on.
+#[must_use]
+pub async fn disable_since(at: u32) -> bool {
+    turn_off(move || locks() == at).await
+}
+
+async fn turn_off(still: impl Fn() -> bool) -> bool {
     if !kr_delete("lock-mark").await {
         return false;
     }
-    if !FILE.turn_off() {
+    // Test hook: REELCTRL_TEST_SLOW_OFF=4 makes it take that many seconds.
+    #[cfg(feature = "testhooks")]
+    slow("REELCTRL_TEST_SLOW_OFF").await;
+    // (The keyring can take long to answer.)
+    if !still() || !FILE.turn_off() {
         save_mark().await;
         return false;
     }
@@ -312,14 +338,33 @@ pub enum PinResult {
     NoKeyring,
     /// What the PIN is checked with is gone from the keyring: no PIN can be checked.
     KeyGone,
+    /// The PIN was right, but the app locked while it was checked.
+    Locked,
 }
 
 /// One PIN check at a time: a second try (say, Enter on a keyboard while the first is still being
 /// checked) waits its turn, and then sees the wait a wrong PIN before it may have started.
 static PIN_GATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+#[cfg(feature = "testhooks")]
+async fn slow(var: &str) {
+    if let Some(s) = std::env::var(var).ok().and_then(|v| v.parse().ok()) {
+        tokio::time::sleep(std::time::Duration::from_secs(s)).await;
+    }
+}
+
 /// Checks [pin] (slow on purpose). Every try is counted before it's checked.
 pub async fn unlock_with_pin(pin: String) -> PinResult {
+    check_pin(pin, || true).await
+}
+
+/// The same for a question inside the app, made when it had been locked `at` times: the right PIN opens nothing when the
+/// lock came on meanwhile.
+pub async fn confirm_with_pin(pin: String, at: u32) -> PinResult {
+    check_pin(pin, move || locks() == at).await
+}
+
+async fn check_pin(pin: String, still: impl Fn() -> bool) -> PinResult {
     let _gate = PIN_GATE.lock().await;
     if lockout_remaining() > 0 {
         return PinResult::LockedOut;
@@ -344,9 +389,24 @@ pub async fn unlock_with_pin(pin: String) -> PinResult {
     }
     match aes_open(&k, &wrapped).and_then(|v| <[u8; 32]>::try_from(v.as_slice()).ok()) {
         Some(key) => {
+            // Test hook: REELCTRL_TEST_SLOW_PIN=3 makes a check take that many seconds.
+            #[cfg(feature = "testhooks")]
+            slow("REELCTRL_TEST_SLOW_PIN").await;
             // (It opens also when nothing can be written.)
-            *KEY.lock().unwrap() = Some(key);
             UNSAVED.store(!FILE.by_pin(|_| {}), Ordering::SeqCst);
+            let open = {
+                let mut k = KEY.lock().unwrap();
+                // (Asked while it is held: locking counts first and then takes the key away.)
+                let still = still();
+                if still {
+                    *k = Some(key);
+                }
+                still
+            };
+            if !open {
+                save_mark().await;
+                return PinResult::Locked;
+            }
             // The keyring's copy is written on the first unlock with this version and after wrong tries.
             if fails > 1 || !MARKED.load(Ordering::SeqCst) {
                 save_mark().await;
@@ -374,18 +434,27 @@ pub fn lockout_remaining() -> i64 {
     (FILE.wait_left() + 999) / 1000
 }
 
-/// Fingerprint unlock on: a copy of the lock key for fprintd to release.
-pub async fn enable_fingerprint() -> bool {
+/// Fingerprint unlock on for exactly these `fingers`: a copy of the lock key for fprintd to release. Without an answer
+/// about the fingers it stays off (an empty list would turn it off at the next lock).
+pub async fn enable_fingerprint(fingers: Option<String>) -> bool {
+    let Some(fingers) = fingers.filter(|f| !f.is_empty()) else { return false };
     let Some(key) = *KEY.lock().unwrap() else { return false };
     if !kr_put("lock-bio", "ReelCtrl fingerprint unlock", key.to_vec()).await {
         return false;
     }
-    FILE.change(|s| s.fingerprint = true)
+    FILE.change(|s| (s.fingerprint, s.fingers) = (true, fingers.clone()))
+}
+
+/// Turned on with a release that didn't note the fingers: they are noted after an unlock with the PIN.
+pub fn note_fingers(fingers: &str) {
+    if fingerprint_enabled() && known_fingers().is_empty() && !fingers.is_empty() {
+        FILE.change(|s| s.fingers = fingers.to_string());
+    }
 }
 
 pub async fn disable_fingerprint() {
     kr_delete("lock-bio").await;
-    FILE.change(|s| s.fingerprint = false);
+    FILE.change(|s| (s.fingerprint, s.fingers) = (false, String::new()));
 }
 
 /// After fprintd matched: opens the vault with the fingerprint copy.
@@ -442,80 +511,4 @@ pub fn needs_unlock() -> bool {
     }
     let timeout = prefs_load().lock_timeout;
     super::away::must_lock((timeout >= 0).then_some(timeout * 1000))
-}
-
-/// Fingerprint check through fprintd (net.reactivated.Fprint), when the phone has it.
-pub async fn verify_fingerprint() -> bool {
-    verify_until(|| false).await
-}
-
-/// The same for a request made when the app had been locked `at` times: it ends when the lock comes on, and the reader is
-/// free again.
-pub async fn verify_fingerprint_since(at: u32) -> bool {
-    verify_until(move || locks() != at).await && locks() == at
-}
-
-async fn verify_until(left: impl Fn() -> bool) -> bool {
-    use gtk::gio;
-    let Ok(conn) = gio::bus_get_future(gio::BusType::System).await else { return false };
-    let Ok(dev) = conn
-        .call_future(Some("net.reactivated.Fprint"), "/net/reactivated/Fprint/Manager", "net.reactivated.Fprint.Manager", "GetDefaultDevice", None, None, gio::DBusCallFlags::NONE, 5000)
-        .await
-    else {
-        return false;
-    };
-    let Some((path,)) = dev.get::<(gtk::glib::variant::ObjectPath,)>() else { return false };
-    let path = path.as_str().to_string();
-    let iface = "net.reactivated.Fprint.Device";
-    let user = gtk::glib::user_name().to_string_lossy().to_string();
-    if conn.call_future(Some("net.reactivated.Fprint"), &path, iface, "Claim", Some(&(user,).into()), None, gio::DBusCallFlags::NONE, 5000).await.is_err() {
-        return false;
-    }
-    let (tx, rx) = async_channel::bounded::<bool>(1);
-    #[allow(deprecated)]
-    let sub = conn.signal_subscribe(Some("net.reactivated.Fprint"), Some(iface), Some("VerifyStatus"), Some(&path), None, gio::DBusSignalFlags::NONE, move |_, _, _, _, _, params| {
-        if let Some((result, done)) = params.get::<(String, bool)>() {
-            if done || result == "verify-match" {
-                let _ = tx.try_send(result == "verify-match");
-            }
-        }
-    });
-    let started = conn.call_future(Some("net.reactivated.Fprint"), &path, iface, "VerifyStart", Some(&("any",).into()), None, gio::DBusCallFlags::NONE, 5000).await.is_ok();
-    let ok = if started {
-        let start = std::time::Instant::now();
-        loop {
-            match gtk::glib::future_with_timeout(std::time::Duration::from_millis(200), rx.recv()).await {
-                Ok(r) => break r.unwrap_or(false),
-                Err(_) if left() || start.elapsed().as_secs() >= 30 => break false,
-                Err(_) => {}
-            }
-        }
-    } else {
-        false
-    };
-    #[allow(deprecated)]
-    conn.signal_unsubscribe(sub);
-    let _ = conn.call_future(Some("net.reactivated.Fprint"), &path, iface, "VerifyStop", None, None, gio::DBusCallFlags::NONE, 5000).await;
-    let _ = conn.call_future(Some("net.reactivated.Fprint"), &path, iface, "Release", None, None, gio::DBusCallFlags::NONE, 5000).await;
-    ok
-}
-
-/// Whether fprintd has a fingerprint reader with an enrolled finger for this user.
-pub async fn fingerprint_available() -> bool {
-    use gtk::gio;
-    let Ok(conn) = gio::bus_get_future(gio::BusType::System).await else { return false };
-    let Ok(dev) = conn
-        .call_future(Some("net.reactivated.Fprint"), "/net/reactivated/Fprint/Manager", "net.reactivated.Fprint.Manager", "GetDefaultDevice", None, None, gio::DBusCallFlags::NONE, 3000)
-        .await
-    else {
-        return false;
-    };
-    let Some((path,)) = dev.get::<(gtk::glib::variant::ObjectPath,)>() else { return false };
-    let user = gtk::glib::user_name().to_string_lossy().to_string();
-    conn.call_future(Some("net.reactivated.Fprint"), path.as_str(), "net.reactivated.Fprint.Device", "ListEnrolledFingers", Some(&(user,).into()), None, gio::DBusCallFlags::NONE, 3000)
-        .await
-        .ok()
-        .and_then(|v| v.get::<(Vec<String>,)>())
-        .map(|(f,)| !f.is_empty())
-        .unwrap_or(false)
 }

@@ -98,7 +98,7 @@ fn fill(win: &Window, content: &gtk::Box, query: &str) {
     }
     library::sort_videos(&mut videos, &s.video_sort, s.video_sort_desc);
     let records = resume::all();
-    let width = win.widget().width().max(360);
+    let width = crate::ui::widgets::page_width(win);
     if videos.is_empty() {
         let scanning = library::scanning();
         let w = win.clone();
@@ -244,7 +244,7 @@ pub fn folder_page(win: &Window, folder: &PathBuf) -> adw::NavigationPage {
             let (w, v2) = (win.clone(), v.clone());
             head.append(&pill_button(t("Play all"), move || crate::ui::actions::play_group(&w, &v2, false)));
             col.append(&head);
-            grid_or_list(&win, &col, &v, &resume::all(), s.video_grid, win.widget().width().max(360));
+            grid_or_list(&win, &col, &v, &resume::all(), s.video_grid, crate::ui::widgets::page_width(&win));
             content.append(&col);
         })
     };

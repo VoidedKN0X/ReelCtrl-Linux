@@ -171,7 +171,7 @@ pub fn page(win: &Window, id: u64) -> adw::NavigationPage {
             let col = column();
             col.append(&label(&total(&pl.items), &["mono", "dim-label"]));
             if !pl.items.is_empty() {
-                let b = hbox(10);
+                let b = if crate::ui::widgets::large_text() { vbox(10) } else { hbox(10) };
                 b.set_homogeneous(true);
                 let (w, it) = (win.clone(), pl.items.clone());
                 b.append(&wide_button("media-playback-start-symbolic", t("Play"), true, move || play(&w, &it, 0, false)));

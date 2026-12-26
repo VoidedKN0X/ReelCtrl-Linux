@@ -151,7 +151,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let w = win.clone();
     foot.append(&wide_button("reelctrl-heart-symbolic", t("Support ReelCtrl"), true, move || open_uri(w.widget(), SPONSOR_URL)));
     foot.append(&gtk::Label::builder().label(t("Google-free · Telemetry-free · arm64").to_uppercase()).justify(gtk::Justification::Center).wrap(true).css_classes(["footer-badges"]).build());
-    foot.append(&gtk::Label::builder().label(f("ReelCtrl {version} · VKNXWorks", &[("version", &env!("CARGO_PKG_VERSION"))])).css_classes(["mono", "dim-label"]).build());
+    foot.append(&gtk::Label::builder().label(f("ReelCtrl {version} · VKNXWorks", &[("version", &env!("CARGO_PKG_VERSION"))])).justify(gtk::Justification::Center).wrap(true).css_classes(["mono", "dim-label"]).build());
     col.append(&foot);
 
     let tv = adw::ToolbarView::new();

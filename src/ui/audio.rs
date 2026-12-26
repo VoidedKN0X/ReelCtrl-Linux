@@ -88,7 +88,7 @@ fn fill(win: &Window, content: &gtk::Box, query: &str) {
     }
     let col = column();
     content.append(&col);
-    let width = win.widget().width().max(360);
+    let width = crate::ui::widgets::page_width(win);
     match s.audio_view.as_str() {
         "albums" => album_grid(win, &col, &library::albums(&songs), width),
         "songs" => songs_list(win, &col, songs, true),
@@ -191,7 +191,7 @@ fn sort_name(k: &str) -> &'static str {
 
 /// Play and shuffle buttons for a page of songs.
 fn play_buttons(win: &Window, songs: &[Media]) -> gtk::Box {
-    let b = hbox(10);
+    let b = if crate::ui::widgets::large_text() { vbox(10) } else { hbox(10) };
     b.set_homogeneous(true);
     let (w, s) = (win.clone(), songs.to_vec());
     b.append(&wide_button("media-playback-start-symbolic", t("Play"), true, move || actions::play_group(&w, &s, false)));
@@ -217,7 +217,7 @@ fn group_page(win: &Window, g: &Group, genre: bool) -> adw::NavigationPage {
     col.append(&play_buttons(win, &g.songs));
     if !genre {
         let albums = library::albums(&g.songs);
-        let width = win.widget().width().max(360);
+        let width = crate::ui::widgets::page_width(win);
         album_grid(win, &col, &albums, width);
         col.append(&ctrl_label(t("Songs")));
     }
@@ -245,7 +245,7 @@ pub fn album_page(win: &Window, key: &str) -> adw::NavigationPage {
     texts.set_valign(gtk::Align::Center);
     texts.append(&gtk::Label::builder().label(&a.name).xalign(0.0).wrap(true).css_classes(["title-3"]).build());
     let w = win.clone();
-    let artist = gtk::Button::builder().label(&a.artist).css_classes(["flat", "accent-text", "link-button"]).halign(gtk::Align::Start).build();
+    let artist = gtk::Button::builder().child(&gtk::Label::builder().label(&a.artist).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).build()).css_classes(["flat", "accent-text", "link-button"]).halign(gtk::Align::Start).build();
     let artist_name = a.artist.clone();
     artist.connect_clicked(move |_| {
         if let Some(g) = library::artists(&library::audio()).into_iter().find(|g| g.name == artist_name) {

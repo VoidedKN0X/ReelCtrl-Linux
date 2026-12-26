@@ -2,6 +2,7 @@
 pub mod away;
 pub mod backup;
 pub mod defaults;
+pub mod fprint;
 pub mod guard;
 pub mod keys;
 pub mod lock;

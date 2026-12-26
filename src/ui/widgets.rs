@@ -293,10 +293,23 @@ pub fn square_button(icon_name: &str, tooltip: &str, on: impl Fn() + 'static) ->
     b
 }
 
+/// Text so large (above 1.35 times) that what stands side by side goes under each other.
+pub fn large_text() -> bool {
+    gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()) > 98304 * 27 / 20
+}
+
+/// The width a page has: the window's, and never more than the screen (before its first layout a window can be wider).
+pub fn page_width(win: &crate::ui::window::Window) -> i32 {
+    let w = win.widget();
+    let screen = w.surface().and_then(|s| s.display().monitor_at_surface(&s)).map_or(i32::MAX, |m| m.geometry().width());
+    w.width().min(screen).max(360)
+}
+
 /// A full-width button with an icon and a label: [accent] for the main action, else outlined.
 pub fn wide_button(icon_name: &str, text: &str, accent: bool, on: impl Fn() + 'static) -> gtk::Button {
     let content = adw::ButtonContent::builder().icon_name(icon_name).label(text).build();
     let b = gtk::Button::builder().child(&content).css_classes([if accent { "accent-button" } else { "outline-button" }]).build();
+    crate::ui::fit::button(&b);
     b.connect_clicked(move |_| on());
     b
 }
