@@ -10,6 +10,7 @@
 //! fresh engine (in software when the hardware decoder was the one stuck), then gives up with a
 //! message and "Try again".
 
+mod ass;
 mod bar;
 pub mod brightness;
 pub mod diag;
@@ -181,6 +182,8 @@ pub struct Player {
     recoveries: Cell<u32>,
     kicked_at: Cell<i64>,
     software_only: Cell<bool>,
+    /// The video the hardware decoder gave up on: only that one is decoded in software.
+    software_for: RefCell<Option<String>>,
 }
 
 /// No progress for this long while it should play: the stream or the pipeline is stuck.
@@ -387,6 +390,7 @@ impl Player {
             recoveries: Cell::new(0),
             kicked_at: Cell::new(0),
             software_only: Cell::new(!hw),
+            software_for: RefCell::new(None),
         });
         CURRENT.with(|c| c.replace(Some(p.clone())));
         p.wire_engine();
@@ -462,6 +466,7 @@ impl Player {
             "aspect" => screen::set_aspect(value),
             "seek" => self.seek_to(num() as i64),
             "next" => self.next(),
+            "fail" => self.on_error("test".into()),
             "prev" => self.previous(),
             "pause" => self.set_playing(false),
             "play" => self.set_playing(true),
@@ -678,6 +683,12 @@ impl Player {
         };
         let sub = Self::auto_subtitle(&item);
         self.sub_file.replace(sub.clone());
+        if self.software_for.borrow().as_ref().is_some_and(|u| *u != item.uri) {
+            self.software_for.replace(None);
+            self.software_only.set(false);
+            diag::log("decoder", "another video: hardware again");
+            self.replace_engine();
+        }
         let e = self.engine();
         e.set_subtitle_delay(0);
         e.set_audio_delay(0);
@@ -1235,9 +1246,10 @@ impl Player {
         diag::log("error", &format!("pos={}s {}", e.state().position_ms / 1000, e.diag_stats()));
         let Some(item) = self.current() else { return };
         // The phone's hardware decoder gave up on this video (its VP9 decoder does on some files):
-        // the same spot again, decoded in software, for the rest of this session.
+        // the same spot again, decoded in software. The next video tries the hardware again.
         if !self.software_only.get() && e.uses_hw_decoder() {
             self.software_only.set(true);
+            self.software_for.replace(Some(item.uri.clone()));
             diag::log("error", "action=software-decoding");
             let pos = e.state().position_ms;
             self.replace_engine();
@@ -1391,6 +1403,7 @@ impl Player {
         self.recoveries.set(step + 1);
         if reason != "network" && !self.software_only.get() && (e.uses_hw_decoder() || step > 0) {
             self.software_only.set(true);
+            self.software_for.replace(None);
             diag::log("watchdog", "decoder=software from now on");
         }
         self.replace_engine();

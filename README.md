@@ -51,9 +51,9 @@ places you open. English, Dutch, French and German, following the phone's langua
 - **Speed** 0.25× to 4× (presets and 0.05 steps), with the pitch kept.
 - **A-B repeat**, **jump to a time**, **chapters** (from the file, with previous/next chapter),
   **sleep timer** (minutes, or at the end of this item), repeat and shuffle, previous and next.
-- **Subtitles**: embedded tracks and subtitle files (.srt, .vtt and more; the lines of separate
-  .ass/.ssa files aren't shown yet), loaded
-  automatically when they sit next to the video with the same name (film.srt, film.en.srt), or added
+- **Subtitles**: embedded tracks and subtitle files (.srt, .vtt, .ass/.ssa and more; of separate
+  .ass/.ssa files the words, without their styles and places), loaded automatically
+  when they sit next to the video with the same name (film.srt, film.en.srt), or added
   from anywhere; size, colour and **subtitle delay**. **Audio track** selection and **audio delay**.
   Preferred subtitle and audio languages.
 - **Equalizer** (GStreamer's 10-band equalizer) with 18 presets and a **preamp**.

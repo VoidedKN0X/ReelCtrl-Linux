@@ -17,6 +17,7 @@
 //!   without gaps.
 
 use std::cell::{Cell, RefCell};
+use std::io::Read;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -26,7 +27,7 @@ use gst::prelude::*;
 use super::hand::Hand;
 use super::place::Jump;
 use gtk::gdk;
-use gtk::prelude::{PaintableExt, TextureExt};
+use gtk::prelude::{FileExt, InputStreamExtManual, PaintableExt, TextureExt};
 use gtk::glib;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -90,6 +91,22 @@ const NET_BUFFER_BYTES: i32 = 96 * 1024 * 1024;
 const NET_HIGH_WATERMARK: f64 = 0.10;
 const NET_LOW_WATERMARK: f64 = 0.01;
 
+/// An .ass/.ssa file's lines as .srt (ass.rs), on the engine's thread. None for other files, and for one that
+/// can't be read or has nothing to show.
+fn ass_text(uri: &str) -> Option<(std::fs::File, String)> {
+    let file = gio::File::for_uri(uri);
+    if !super::ass::is(&file.basename()?.to_string_lossy()) {
+        return None;
+    }
+    debug_assert!(!glib::MainContext::default().is_owner(), "not on the window's thread");
+    let mut bytes = vec![];
+    file.read(gio::Cancellable::NONE).ok()?.into_read().take(super::ass::MAX_BYTES as u64 + 1).read_to_end(&mut bytes).ok()?;
+    let t = std::time::Instant::now();
+    let text = super::ass::in_memory(&bytes);
+    super::diag::log("subtitle-text", &format!("bytes={} shown={} ms={}", bytes.len(), text.is_some(), t.elapsed().as_millis()));
+    text
+}
+
 /// The engine's thread stopped what played before: the main loop starts the new address (going
 /// from NULL needs the main loop: gtk4paintablesink waits for it there), then lets the thread go on.
 struct Start {
@@ -140,6 +157,8 @@ pub struct Engine {
     want_playing: Arc<AtomicBool>,
     targets_queued: Arc<AtomicUsize>,
     gate: Arc<super::hwgate::Gate>,
+    /// The lines of the .ass/.ssa file that plays, kept in memory for as long as it's needed.
+    sub_text: Arc<Mutex<Option<std::fs::File>>>,
     /// The next song for a gapless hand-over, and whether playbin took it.
     next_uri: Arc<Mutex<Option<String>>>,
     advanced: Arc<AtomicBool>,
@@ -254,6 +273,7 @@ impl Engine {
             want_playing: Arc::new(AtomicBool::new(false)),
             targets_queued: Arc::new(AtomicUsize::new(0)),
             gate: Arc::default(),
+            sub_text: Arc::default(),
             next_uri,
             advanced,
         });
@@ -496,7 +516,7 @@ impl Engine {
         let flags = self.flags(video);
         let offset = self.sub_delay_ms.get() * 1_000_000;
         let starts = self.starts.clone();
-        let gate = self.gate.clone();
+        let (gate, sub_text) = (self.gate.clone(), self.sub_text.clone());
         // (Stopping also forgets a seek that still waits.)
         if let Some(h) = self.hand.borrow().as_ref() {
             h.set_state(gst::State::Null);
@@ -504,6 +524,12 @@ impl Engine {
         self.run(move |_| {
             gate.stopped();
             gate.with_file(suburi.is_some());
+            // GStreamer reads no separate .ass/.ssa files: it gets their lines as .srt.
+            let text = suburi.as_deref().and_then(ass_text);
+            let suburi = text.as_ref().map(|(_, at)| at.clone()).or(suburi);
+            if let Ok(mut t) = sub_text.lock() {
+                *t = text.map(|(f, _)| f);
+            }
             let (done, wait) = std::sync::mpsc::channel();
             if starts.send_blocking(Start { generation, uri, suburi, flags, offset, done }).is_ok() {
                 // Nothing else touches the pipeline until the main loop has started it.
