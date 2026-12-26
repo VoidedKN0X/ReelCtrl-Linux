@@ -92,6 +92,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.18" date="2026-12-26">
+      <description>
+        <p>Better:</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.18</url>
+    </release>
     <release version="1.0.17" date="2026-12-26">
       <description>
         <p>ReelCtrl now says so when something can't be saved, for example because the phone's storage is full, and no longer says "History cleared" or "Saved as" when it wasn't. Turning on fingerprint unlock asks for your PIN first. With "Save playback diagnostics" on, the log now also keeps the last lines of the video decoder when a video fails or gets stuck, without file names or addresses; off, nothing is collected. Tried on the phone with test videos: a setting that couldn't be saved, playing and jumping with the diagnostics on, going on where you left off, and the update from 1.0.16 with a PIN. A decoder that really fails, and clearing the history or saving a playlist on a full phone, were not tried on the phone. The fingerprint part was tried with a stand-in reader, not with a real finger.</p>

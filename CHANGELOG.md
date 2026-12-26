@@ -4,6 +4,19 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.18 (2026-12-26)
+
+Better:
+
+- Pages no longer run off the screen with very large text in German and French: the tab bar, the equalizer and the buttons of an album or playlist.
+- The dots of a long PIN stay on the screen.
+- A screen reader reads the delete key of the PIN pad by its name.
+- The corners of a long message no longer cut into its words.
+
+Security: stricter checks when you change the PIN, turn on the fingerprint or turn off the app lock. When a finger is added to the phone or removed, the app asks for the PIN. If you use the fingerprint, ReelCtrl asks for the PIN once after this update.
+
+Tried on a Fairphone 6 with made-up videos and music and a stand-in fingerprint reader, with the update from 1.0.17; the PIN and the settings stay. French, and the names for a screen reader, on a PC with the phone's system. Not tried with a real finger.
+
 ## v1.0.17 (2026-12-26)
 
 ReelCtrl now says so when something can't be saved, for example because the phone's storage is full, and no longer says "History cleared" or "Saved as" when it wasn't. Turning on fingerprint unlock asks for your PIN first. With "Save playback diagnostics" on, the log now also keeps the last lines of the video decoder when a video fails or gets stuck, without file names or addresses; off, nothing is collected. Tried on the phone with test videos: a setting that couldn't be saved, playing and jumping with the diagnostics on, going on where you left off, and the update from 1.0.16 with a PIN. A decoder that really fails, and clearing the history or saving a playlist on a full phone, were not tried on the phone. The fingerprint part was tried with a stand-in reader, not with a real finger.
