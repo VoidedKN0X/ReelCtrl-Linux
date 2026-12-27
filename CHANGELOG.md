@@ -4,6 +4,10 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.20 (2026-12-27)
+
+Artists, albums and genres on the Audio page: a picture now loads when you get near it, instead of all of them at once. (Seen on a Fairphone 6 with made-up music: 150 artists and albums and 40 genres, to the end of each list.)
+
 ## v1.0.19 (2026-12-27)
 
 Leaving Settings while ReelCtrl asked for your finger could still turn fingerprint unlock on. The question now ends when you leave the page. (Seen on a Fairphone 6 with a stand-in fingerprint reader; not tried with a real finger.)
