@@ -36,10 +36,12 @@ pub fn picture(src: Option<Source>, w: i32, h: i32, icon_name: &str) -> gtk::Ove
         let c2 = cancel.clone();
         o.connect_destroy(move |_| c2.store(true, Ordering::Relaxed));
         let p2 = pic.downgrade();
-        thumbs::request(&src, w.max(h).max(96) as u32, cancel, move |tex| {
-            if let Some(p) = p2.upgrade() {
-                p.set_paintable(Some(&tex));
-            }
+        crate::ui::near::load(move || {
+            thumbs::request(&src, w.max(h).max(96) as u32, cancel, move |tex| {
+                if let Some(p) = p2.upgrade() {
+                    p.set_paintable(Some(&tex));
+                }
+            })
         });
     }
     o

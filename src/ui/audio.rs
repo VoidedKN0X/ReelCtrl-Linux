@@ -14,6 +14,7 @@ use crate::media::library::{self, Album, Group, Media};
 use crate::ui::actions;
 use crate::ui::cards;
 use crate::ui::home::{bottom_space, tab_title};
+use crate::ui::near::Near;
 use crate::ui::widgets::*;
 use crate::ui::window::Window;
 
@@ -101,12 +102,12 @@ fn fill(win: &Window, content: &gtk::Box, query: &str) {
 /// Artists or genres.
 fn groups_list(win: &Window, col: &gtk::Box, groups: Vec<Group>, genres: bool) {
     col.append(&ctrl_label(&if genres { p("{n} genre", "{n} genres", groups.len() as i64) } else { p("{n} artist", "{n} artists", groups.len() as i64) }));
-    let lb = list();
+    let (lb, near) = (list(), Near::default());
     for g in groups {
         let sub = format!("{} · {}", p("{n} album", "{n} albums", g.albums as i64), p("{n} song", "{n} songs", g.songs.len() as i64));
         let r = adw::ActionRow::builder().title(gtk::glib::markup_escape_text(&g.name)).subtitle(&sub).activatable(true).build();
         r.set_title_lines(1);
-        let art = cards::picture(g.art.as_deref().map(crate::media::thumbs::Source::art), 44, 44, if genres { "tag-symbolic" } else { "avatar-default-symbolic" });
+        let art = near.row(|| cards::picture(g.art.as_deref().map(crate::media::thumbs::Source::art), 44, 44, if genres { "tag-symbolic" } else { "avatar-default-symbolic" }));
         art.add_css_class(if genres { "row-art" } else { "artist-art" });
         r.add_prefix(&art);
         let (w, w2, g1, g2) = (win.clone(), win.clone(), g.clone(), g.clone());
@@ -114,6 +115,7 @@ fn groups_list(win: &Window, col: &gtk::Box, groups: Vec<Group>, genres: bool) {
         r.connect_activated(move |_| w.push(&group_page(&w, &g1, genres)));
         lb.append(&r);
     }
+    near.watch(&lb);
     col.append(&lb);
 }
 
@@ -124,14 +126,16 @@ fn album_grid(win: &Window, col: &gtk::Box, albums: &[Album], width: i32) {
     let fb = cards::flow();
     fb.set_min_children_per_line(cols as u32);
     fb.set_max_children_per_line(cols as u32);
+    let near = Near::default();
     for a in albums {
         let (w, w2, a1, a2) = (win.clone(), win.clone(), a.clone(), a.clone());
         let sub = match a.year {
             Some(y) => format!("{} · {y}", a.artist),
             None => a.artist.clone(),
         };
-        fb.append(&cards::album_card(a.art.as_deref(), &a.name, &sub, tw, move || w.push(&album_page(&w, &a1.key)), move |_| actions::group_menu(&w2, &a2.name, a2.songs.clone())));
+        fb.append(&near.row(|| cards::album_card(a.art.as_deref(), &a.name, &sub, tw, move || w.push(&album_page(&w, &a1.key)), move |_| actions::group_menu(&w2, &a2.name, a2.songs.clone()))));
     }
+    near.watch(&fb);
     col.append(&fb);
 }
 
