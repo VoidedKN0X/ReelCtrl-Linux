@@ -92,6 +92,9 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.21" date="2026-12-28">
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.21</url>
+    </release>
     <release version="1.0.20" date="2026-12-27">
       <description>
         <p>Artists, albums and genres on the Audio page: a picture now loads when you get near it, instead of all of them at once. (Seen on a Fairphone 6 with made-up music: 150 artists and albums and 40 genres, to the end of each list.)</p>

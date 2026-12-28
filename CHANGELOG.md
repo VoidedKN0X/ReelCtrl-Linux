@@ -4,6 +4,12 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.21 (2026-12-28)
+
+The PIN of the app lock is kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, ReelCtrl says so and your old PIN keeps working. Your PIN also stays when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. With large text, questions such as "Move to the wastebasket" show their buttons whole, on two lines when needed.
+
+Found by testing on a PC with the phone's system, and checked there: a full storage, the change of keyring service, "Forgot PIN?", 100 starts in a row, and the questions at twice the text size in German and French. Checked on a Fairphone 6 with made-up videos: the update from 1.0.20 with an app PIN and a stand-in for the fingerprint reader, a wrong PIN, and changing the PIN. Not tried: a real finger.
+
 ## v1.0.20 (2026-12-27)
 
 Artists, albums and genres on the Audio page: a picture now loads when you get near it, instead of all of them at once. (Seen on a Fairphone 6 with made-up music: 150 artists and albums and 40 genres, to the end of each list.)
