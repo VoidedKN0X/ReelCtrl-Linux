@@ -248,13 +248,24 @@ pub fn too_easy(pin: &str) -> bool {
 }
 
 async fn store_pin(pin: &str, key: &[u8; 32]) -> bool {
+    PIN_UNCLEAR.store(false, Ordering::SeqCst);
     let mut salt = [0u8; 16];
     rand::thread_rng().fill_bytes(&mut salt);
     let p = pin.to_string();
     let k = tokio::task::spawn_blocking(move || kek(&p, &salt)).await.unwrap_or([0u8; 32]);
     let wrapped = aes_seal(&k, key);
     let file = VaultFile { salt: b64().encode(salt), wrapped: b64().encode(wrapped), pin_len: pin.len() };
-    kr_put("lock", "ReelCtrl app lock", serde_json::to_vec(&file).unwrap_or_default()).await
+    let bytes = serde_json::to_vec(&file).unwrap_or_default();
+    let saved = crate::data::keys::save("lock", "ReelCtrl app lock", bytes).await;
+    PIN_UNCLEAR.store(saved == crate::data::guard::Saved::Unclear, Ordering::SeqCst);
+    saved == crate::data::guard::Saved::Yes
+}
+
+/// The last new PIN: the keyring didn't say what came of it, so the old one or the new one may hold.
+static PIN_UNCLEAR: AtomicBool = AtomicBool::new(false);
+
+pub fn pin_unclear() -> bool {
+    PIN_UNCLEAR.load(Ordering::SeqCst)
 }
 
 /// Turns the app lock on with [pin].
