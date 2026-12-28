@@ -91,6 +91,9 @@ const HELP: &str = "Usage: reelctrl [FILE|ADDRESS...] [options]
 ";
 
 fn main() -> glib::ExitCode {
+    // The main thread owns the main context from here on: a thread that is ready before run() starts would take it otherwise, and the app wouldn't open.
+    let context = gtk::glib::MainContext::default();
+    let _main = context.acquire();
     // No core dumps: they would hold the lock key and whatever is on screen.
     data::guard::harden_process();
     let _ = rt::rt();
