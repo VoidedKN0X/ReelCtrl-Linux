@@ -28,7 +28,6 @@ sy = cy + r - strip_h
 strip = grad(int(S * 0.36), strip_h, deep, deep)
 sm = Image.new('L', strip.size, 0)
 ImageDraw.Draw(sm).rounded_rectangle([0, 0, strip.size[0] - 1, strip_h - 1], radius=strip_h // 2, fill=255)
-glyph.paste(strip, (cx, sy), sm)
 # The reel.
 reel = grad(2 * r, 2 * r, light, deep)
 m = Image.new('L', (2 * r, 2 * r), 0)
@@ -40,7 +39,13 @@ for k in range(5):
     a = -math.pi / 2 + k * 2 * math.pi / 5 + math.pi / 5
     x, y = r + hd * math.cos(a), r + hd * math.sin(a)
     md.ellipse([x - hr, y - hr, x + hr, y + hr], fill=0)
-glyph.paste(reel, (cx - r, cy - r), m)
+# The strip lies behind the reel: only what is outside the reel's disc shows, and nothing in its holes.
+behind = Image.new('L', (S, S), 0)
+behind.paste(sm, (cx, sy))
+ImageDraw.Draw(behind).rectangle([cx, sy, cx + strip_h, sy + strip_h - 1], fill=255)   # its left end is hidden: straight, or it leaves a dent in the reel's edge
+ImageDraw.Draw(behind).ellipse([cx - r + 4, cy - r + 4, cx + r - 5, cy + r - 5], fill=0)
+glyph.paste(Image.new('RGBA', (S, S), deep + (255,)), (0, 0), behind)
+glyph.alpha_composite(Image.composite(reel, Image.new('RGBA', reel.size, (0, 0, 0, 0)), m), (cx - r, cy - r))
 # The play triangle in the middle, in the dark tone.
 g = ImageDraw.Draw(glyph)
 t = r * 0.26

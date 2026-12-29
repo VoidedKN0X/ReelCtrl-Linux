@@ -263,6 +263,8 @@ fn set_controls(ui: &Ui, on: bool) {
 
 fn set_locked(ui: &Ui, on: bool) {
     ui.locked.set(on);
+    // (For the swipe back and the keys; closing the film from the app's own code still works.)
+    ui.page.set_can_pop(!on);
     show_hint(&ui.hint, if on { t("Controls locked") } else { t("Controls unlocked") });
     poke(ui);
 }
@@ -590,7 +592,7 @@ fn wire(ui: &Ui, back: gtk::Button, tracks: gtk::Button, options: gtk::Button, r
         let pn4 = pinching.clone();
         zoom.connect_cancel(move |_, _| pn4.set(false));
     }
-    ui.root.add_controller(zoom);
+    ui.root.add_controller(zoom.clone());
 
     // Drag: left side brightness, right side volume, sideways to seek (a full width is 90 s).
     let drag = gtk::GestureDrag::new();
@@ -598,9 +600,10 @@ fn wire(ui: &Ui, back: gtk::Button, tracks: gtk::Button, options: gtk::Button, r
     let start_val = Rc::new(Cell::new((0i64, 0f64)));
     let target = Rc::new(Cell::new(None::<i64>));
     {
-        let (mode, start_val, root) = (mode.clone(), start_val.clone(), ui.root.clone());
+        let (mode, start_val, root, target) = (mode.clone(), start_val.clone(), ui.root.clone(), target.clone());
         drag.connect_drag_begin(move |_, x, _| {
             mode.set(0);
+            target.set(None);
             let (Some(p), Some(ui)) = (super::active(), cur()) else { return };
             let left = x < root.width() as f64 / 2.0;
             let v = if left { brightness::get().unwrap_or(1.0 - ui.dim_level.get()) } else { p.engine().volume() as f64 };
@@ -612,12 +615,24 @@ fn wire(ui: &Ui, back: gtk::Button, tracks: gtk::Button, options: gtk::Button, r
         let (mode, start_val, root, target, pinching) = (mode.clone(), start_val.clone(), ui.root.clone(), target.clone(), pinching.clone());
         drag.connect_drag_update(move |g, dx, dy| {
             let (Some(p), Some(ui)) = (super::active(), cur()) else { return };
-            if ui.locked.get() || pinching.get() {
+            if ui.locked.get() {
+                // (8 px: the page takes a finger to the right soon after that.)
+                if dx.hypot(dy) > 8.0 {
+                    show_hint(&ui.hint, t("Controls locked"));
+                    poke(&ui);
+                }
+                return;
+            }
+            if pinching.get() || mode.get() == 9 {
                 return;
             }
             let s = settings::load();
             let left = unsafe { root.data::<bool>("drag-left").map(|v| *v.as_ref()) }.unwrap_or(false);
             if mode.get() == 0 {
+                // (By finger, "back" would take a drag to the right long before it is a seek.)
+                if s.gesture_seek && !p.engine().is_live() {
+                    crate::ui::aside::right(g, dx, dy);
+                }
                 if dx.abs() > 28.0 && dx.abs() > dy.abs() * 1.5 && s.gesture_seek && !p.engine().is_live() {
                     mode.set(1);
                 } else if dy.abs() > 28.0 && dy.abs() > dx.abs() && ((left && s.gesture_brightness) || (!left && s.gesture_volume)) {
@@ -663,19 +678,34 @@ fn wire(ui: &Ui, back: gtk::Button, tracks: gtk::Button, options: gtk::Button, r
     }
     {
         let target = target.clone();
-        drag.connect_drag_end(move |_, _, _| {
-            if let (Some(p), Some(to)) = (super::active(), target.take()) {
+        drag.connect_drag_end(move |g, _, _| {
+            // (A second finger ends the drag too: nothing was let go then.)
+            let to = target.take().filter(|_| g.sequences().is_empty());
+            if let (Some(p), Some(to)) = (super::active(), to) {
                 p.seek_to(to);
             }
         });
     }
-    ui.root.add_controller(drag);
+    ui.root.add_controller(drag.clone());
+    crate::ui::pinch::with_pan(&zoom, &drag);
+    // From a second finger on, this touch is for the picture: the finger that stays down sets nothing, also where it lies still.
+    zoom.connect_begin(move |_, _| {
+        mode.set(9);
+        target.set(None);
+    });
 
     // Keyboard: space plays and pauses, arrows jump, up and down the volume, Escape leaves.
     let keys = gtk::EventControllerKey::new();
     keys.connect_key_pressed(move |_, k, _, _| {
         let (Some(p), Some(ui)) = (super::active(), cur()) else { return glib::Propagation::Proceed };
         poke(&ui);
+        if ui.locked.get() {
+            if k == gdk::Key::Escape {
+                show_hint(&ui.hint, t("Controls locked"));
+                return glib::Propagation::Stop;
+            }
+            return glib::Propagation::Proceed;
+        }
         let step = settings::load().seek_step as i64 * 1000;
         match k {
             gdk::Key::space | gdk::Key::k => p.toggle(),
