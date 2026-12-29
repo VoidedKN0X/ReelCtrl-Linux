@@ -114,6 +114,7 @@ fn fill(win: &Window, content: &gtk::Box, query: &str) {
             if query.is_empty() && !scanning { Some(t("Put videos in your Videos folder, or add a folder in Settings > Library. Network streams and shares open from Browse.")) } else { None },
             if query.is_empty() && !scanning { Some((t("Library folders"), Box::new(move || w.push(&crate::ui::settings::folders_page(&w))))) } else { None },
         ));
+        content.append(&bottom_space());
         return;
     }
     let col = column();

@@ -44,7 +44,7 @@ impl Window {
         let nav = adw::NavigationView::new();
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
-        let win = adw::ApplicationWindow::builder().application(app).title("ReelCtrl").default_width(400).default_height(800).width_request(360).height_request(294).build();
+        let win = adw::ApplicationWindow::builder().application(app).title("ReelCtrl").default_width(400).default_height(800).width_request(360).height_request(140).build();
         crate::ui::cover::install(&win, &toasts);
         // Back in front (or the screen back on): what plays shows its position again at once (the
         // player leaves the screen alone while nobody can see it).
@@ -91,6 +91,8 @@ impl Window {
                 crate::data::away::here();
             }
         });
+        // Typing in a question goes on when the window gets lower or is turned (calm.rs).
+        crate::ui::calm::dialogs(&win);
         // Closed screens are freed (release.rs).
         crate::ui::release::watch(&win, &nav);
         let this = Self(Rc::new(Inner { win, nav, toasts, pending: RefCell::new(vec![]), select_tab: RefCell::new(None), away_since: Cell::new(0) }));

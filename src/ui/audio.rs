@@ -57,6 +57,7 @@ pub fn view(win: &Window) -> gtk::Widget {
     parts.set_margin_end(20);
     parts.set_margin_bottom(6);
     outer.append(&parts);
+    crate::ui::room::only_with(win.widget(), &parts);
     outer.append(&scrolled(&content));
     build();
     rebuild_on(&content, &[Event::Library], build);
@@ -85,6 +86,7 @@ fn fill(win: &Window, content: &gtk::Box, query: &str) {
             if query.is_empty() && !scanning { Some(t("Put music in your Music folder, or add a folder in Settings > Library.")) } else { None },
             if query.is_empty() && !scanning { Some((t("Library folders"), Box::new(move || w.push(&crate::ui::settings::folders_page(&w))))) } else { None },
         ));
+        content.append(&bottom_space());
         return;
     }
     let col = column();

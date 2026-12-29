@@ -104,6 +104,7 @@ fn floating_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'s
 
 pub fn page(win: &Window) -> adw::NavigationPage {
     let stack = adw::ViewStack::new();
+    stack.set_vhomogeneous(false);
     let tabs = [("videos", t("Videos"), "video-x-generic-symbolic"), ("audio", t("Audio"), "audio-x-generic-symbolic"), ("browse", t("Browse"), "folder-symbolic"), ("playlists", t("Playlists"), "view-list-ordered-symbolic")];
     let mut headers = vec![];
     for (name, title, icon_name) in tabs {
@@ -137,6 +138,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     bar_blur.set_halign(gtk::Align::Center);
     bar_blur.set_valign(gtk::Align::End);
     overlay.add_overlay(&bar_blur);
+    crate::ui::room::bar(win.widget(), &bar_blur);
     // Nothing is focused when a tab opens, so no text field opens the keyboard by itself.
     {
         let unfocus = |st: &adw::ViewStack| {
