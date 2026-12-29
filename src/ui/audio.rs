@@ -45,7 +45,10 @@ pub fn view(win: &Window) -> gtk::Widget {
     search_btn.bind_property("active", &sbar, "search-mode-enabled").bidirectional().build();
     let w = win.clone();
     let shuffle = square_button("media-playlist-shuffle-symbolic", t("Shuffle all"), move || actions::play_group(&w, &library::audio(), true));
-    outer.append(&tab_title(t("Audio"), &[search_btn.upcast(), shuffle.upcast()]));
+    let title = tab_title(t("Audio"), &[search_btn.upcast(), shuffle.upcast()]);
+    // (With the keyboard open on a phone on its side the search field stands at the top.)
+    crate::ui::room::only_with(win.widget(), &title);
+    outer.append(&title);
     outer.append(&sbar);
     let s = settings::load();
     let b = build.clone();
@@ -91,9 +94,8 @@ fn fill(win: &Window, content: &gtk::Box, query: &str) {
     }
     let col = column();
     content.append(&col);
-    let width = crate::ui::widgets::page_width(win);
     match s.audio_view.as_str() {
-        "albums" => album_grid(win, &col, &library::albums(&songs), width),
+        "albums" => album_grid(win, &col, &library::albums(&songs)),
         "songs" => songs_list(win, &col, songs, true),
         "genres" => groups_list(win, &col, library::genres(&songs), true),
         _ => groups_list(win, &col, library::artists(&songs), false),
@@ -121,13 +123,9 @@ fn groups_list(win: &Window, col: &gtk::Box, groups: Vec<Group>, genres: bool) {
     col.append(&lb);
 }
 
-fn album_grid(win: &Window, col: &gtk::Box, albums: &[Album], width: i32) {
+fn album_grid(win: &Window, col: &gtk::Box, albums: &[Album]) {
     col.append(&ctrl_label(&p("{n} album", "{n} albums", albums.len() as i64)));
-    let cols = columns(width);
-    let tw = cards::tile_width(width, cols);
-    let fb = cards::flow();
-    fb.set_min_children_per_line(cols as u32);
-    fb.set_max_children_per_line(cols as u32);
+    let (fb, tw) = cards::grid(win, columns);
     let near = Near::default();
     for a in albums {
         let (w, w2, a1, a2) = (win.clone(), win.clone(), a.clone(), a.clone());
@@ -223,8 +221,7 @@ fn group_page(win: &Window, g: &Group, genre: bool) -> adw::NavigationPage {
     col.append(&play_buttons(win, &g.songs));
     if !genre {
         let albums = library::albums(&g.songs);
-        let width = crate::ui::widgets::page_width(win);
-        album_grid(win, &col, &albums, width);
+        album_grid(win, &col, &albums);
         col.append(&ctrl_label(t("Songs")));
     }
     songs_list(win, &col, g.songs.clone(), false);

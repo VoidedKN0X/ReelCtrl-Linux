@@ -157,7 +157,10 @@ fn metadata(s: &State) -> glib::Variant {
         d.insert_value("mpris:trackid", &track_path(s.key).to_variant());
         d.insert_value("mpris:length", &(s.duration_ms * 1000).to_variant());
         d.insert_value("xesam:title", &s.title.to_variant());
-        d.insert_value("xesam:url", &s.uri.to_variant());
+        // (Every program of the phone can read this: no address with a password in it.)
+        if crate::media::shown_address(&s.uri) == s.uri {
+            d.insert_value("xesam:url", &s.uri.to_variant());
+        }
         if let Some(a) = &s.artist {
             d.insert_value("xesam:artist", &vec![a.clone()].to_variant());
         }

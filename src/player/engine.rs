@@ -594,8 +594,8 @@ impl Engine {
                 self.changed();
             }
             MessageView::Error(err) => {
-                let text = format!("{}", err.error());
-                tracing_lite::warn(&format!("playback error: {text} ({:?})", err.debug()));
+                let text = crate::media::shown_message(&err.error().to_string());
+                tracing_lite::warn(&format!("playback error: {text} ({:?})", err.debug().map(|d| crate::media::shown_message(&d))));
                 self.state.borrow_mut().error = Some(text);
                 self.changed();
             }

@@ -532,7 +532,7 @@ pub fn info_sheet(item: &Item) {
             }
         }
         None => {
-            lb.append(&row(t("Address"), Some(&item.uri), None));
+            lb.append(&row(t("Address"), Some(&crate::media::shown_address(&item.uri)), None));
         }
     }
     let dur = lib.as_ref().map(|m| m.meta.duration_ms).filter(|d| *d > 0).unwrap_or(item.duration_ms);

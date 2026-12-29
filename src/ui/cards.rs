@@ -192,6 +192,87 @@ pub fn flow() -> gtk::FlowBox {
 }
 
 /// The width of a tile when `cols` fit side by side in the page's column (20 gutters, 12 apart).
-pub fn tile_width(page_width: i32, cols: i32) -> i32 {
+fn tile_width(page_width: i32, cols: i32) -> i32 {
     ((page_width.clamp(320, 680) - 40 - 12 * (cols - 1)) / cols).max(96)
+}
+
+/// A grid with as many tiles side by side as `columns` says for the page's width, and how wide a tile is. When the phone is
+/// turned, the tiles in it follow.
+pub fn grid(win: &crate::ui::window::Window, columns: fn(i32) -> i32) -> (gtk::FlowBox, i32) {
+    fn fit(fb: &gtk::FlowBox, cols: i32) {
+        // (Never fewer at most than at least.)
+        fb.set_min_children_per_line(1);
+        fb.set_max_children_per_line(cols as u32);
+        fb.set_min_children_per_line(cols as u32);
+    }
+    let fb = flow();
+    let width = page_width(win.widget());
+    let cols = columns(width);
+    let tile = tile_width(width, cols);
+    fit(&fb, cols);
+    let (weak, w2, before) = (fb.downgrade(), fb.downgrade(), std::cell::Cell::new((cols, tile)));
+    on_width(win.widget(), &fb, move || w2.upgrade().and_then(|fb| in_sight(&fb)), move |width, seen| {
+        let cols = columns(width);
+        let now = (cols, tile_width(width, cols));
+        let Some(fb) = weak.upgrade().filter(|_| before.replace(now) != now) else { return };
+        fit(&fb, cols);
+        let mut c = fb.first_child();
+        while let Some(child) = c {
+            c = child.next_sibling();
+            resize(&child, now.1);
+        }
+        if let Some((sc, tile, top)) = seen {
+            stay_at(&sc, tile, top);
+        }
+    });
+    (fb, tile)
+}
+
+/// Where a widget's upper and lower end are in the page.
+fn place(w: &gtk::Widget, sc: &gtk::ScrolledWindow) -> Option<(f32, f32)> {
+    w.compute_bounds(sc).map(|b| (b.y(), b.y() + b.height()))
+}
+
+/// The first tile in sight and how far down it is. (Past the last tile: that one, so what comes after the grid stays too.)
+fn in_sight(fb: &gtk::FlowBox) -> Option<(gtk::ScrolledWindow, gtk::Widget, f32)> {
+    let sc = fb.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>()?;
+    // (A long library is several grids: the first one in sight.)
+    let grid = |w: Option<gtk::Widget>| w.filter(|w| w.is::<gtk::FlowBox>());
+    if grid(fb.prev_sibling()).and_then(|g| place(&g, &sc)).is_some_and(|(_, end)| end > 0.0) {
+        return None;
+    }
+    let mut c = fb.first_child();
+    while let Some(tile) = c {
+        c = tile.next_sibling();
+        let (top, end) = place(&tile, &sc)?;
+        let seen = top + end > 0.0;
+        if (seen && top < sc.height() as f32) || (!seen && c.is_none() && grid(fb.next_sibling()).is_none()) {
+            return Some((sc, tile, top));
+        }
+    }
+    None
+}
+
+/// The page scrolls so that `tile` is as far down as it was, while the tiles get their new places in the next frames.
+fn stay_at(sc: &gtk::ScrolledWindow, tile: gtk::Widget, top: f32) {
+    let frames = std::cell::Cell::new(0);
+    sc.add_tick_callback(move |sc, _| {
+        frames.set(frames.get() + 1);
+        // (Before the second one nothing has its new place yet.)
+        if let (true, Some((now, _))) = (frames.get() > 1, place(&tile, sc)) {
+            let adj = sc.vadjustment();
+            adj.set_value(adj.value() + f64::from(now - top));
+        }
+        if frames.get() < 6 { glib::ControlFlow::Continue } else { glib::ControlFlow::Break }
+    });
+}
+
+/// A [video_tile] or [album_card] in a grid gets another width.
+fn resize(child: &gtk::Widget, w: i32) {
+    let Some(b) = child.first_child().and_downcast::<gtk::Button>().and_then(|b| b.child()) else { return };
+    let Some(art) = b.first_child() else { return };
+    art.set_size_request(w, if art.has_css_class("album-art") { w } else { w * 9 / 16 });
+    if let Some(title) = art.next_sibling() {
+        title.set_width_request(w);
+    }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The shared Ctrl file: not every app uses all of it (set_radius, set_backdrop).
 pub mod calm;
+pub mod inview;
 pub mod room;
 pub mod unreadable;
 pub mod fit;

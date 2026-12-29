@@ -44,6 +44,7 @@ pub fn column() -> gtk::Box {
 pub fn clear(b: &gtk::Box) {
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        crate::ui::release::removed(&c);
     }
 }
 
@@ -324,10 +325,44 @@ pub fn large_text() -> bool {
 }
 
 /// The width a page has: the window's, and never more than the screen (before its first layout a window can be wider).
-pub fn page_width(win: &crate::ui::window::Window) -> i32 {
-    let w = win.widget();
-    let screen = w.surface().and_then(|s| s.display().monitor_at_surface(&s)).map_or(i32::MAX, |m| m.geometry().width());
-    w.width().min(screen).max(360)
+pub fn page_width(win: &adw::ApplicationWindow) -> i32 {
+    let screen = win.surface().and_then(|s| s.display().monitor_at_surface(&s)).map_or(i32::MAX, |m| m.geometry().width());
+    win.width().min(screen).max(360)
+}
+
+/// Each time the window gets another width, for as long as `owner` lives: `before` while everything still has its old place,
+/// then `then` with the new [page_width] and what `before` gave.
+pub fn on_width<T: 'static>(win: &adw::ApplicationWindow, owner: &impl IsA<gtk::Widget>, before: impl Fn() -> T + 'static, then: impl Fn(i32, T) + 'static) {
+    let (weak, owner, before, then) = (win.downgrade(), owner.upcast_ref::<gtk::Widget>().downgrade(), Rc::new(before), Rc::new(then));
+    let start = move |w: &adw::ApplicationWindow| {
+        let Some(s) = w.surface() else { return };
+        let (weak, owner, before, then) = (weak.clone(), owner.clone(), before.clone(), then.clone());
+        let id: Rc<std::cell::Cell<Option<glib::SignalHandlerId>>> = Rc::default();
+        let (own, last) = (id.clone(), std::cell::Cell::new(0));
+        id.set(Some(s.connect_layout(move |s, width, _| {
+            if owner.upgrade().is_none() {
+                if let Some(id) = own.take() {
+                    s.disconnect(id);
+                }
+                return;
+            }
+            if last.replace(width) == width {
+                return;
+            }
+            // (Not while the window is being laid out.)
+            let (weak, then, was) = (weak.clone(), then.clone(), before());
+            glib::idle_add_local_once(move || {
+                if let Some(win) = weak.upgrade() {
+                    then(page_width(&win), was);
+                }
+            });
+        })));
+    };
+    if win.surface().is_some() {
+        start(win);
+    } else {
+        win.connect_realize(start);
+    }
 }
 
 /// A full-width button with an icon and a label: [accent] for the main action, else outlined.

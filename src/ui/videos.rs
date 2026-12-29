@@ -48,7 +48,10 @@ pub fn view(win: &Window) -> gtk::Widget {
     let w = win.clone();
     let b2 = build.clone();
     let sort = square_button("view-sort-descending-symbolic", t("View and sort"), move || view_sheet(&w, b2.clone()));
-    outer.append(&tab_title(t("Videos"), &[search_btn.upcast(), stream.upcast(), sort.upcast()]));
+    let title = tab_title(t("Videos"), &[search_btn.upcast(), stream.upcast(), sort.upcast()]);
+    // (With the keyboard open on a phone on its side the search field stands at the top.)
+    crate::ui::room::only_with(win.widget(), &title);
+    outer.append(&title);
     outer.append(&sbar);
     let _ = entry;
     outer.append(&scrolled(&content));
@@ -98,7 +101,6 @@ fn fill(win: &Window, content: &gtk::Box, query: &str) {
     }
     library::sort_videos(&mut videos, &s.video_sort, s.video_sort_desc);
     let records = resume::all();
-    let width = crate::ui::widgets::page_width(win);
     if videos.is_empty() {
         let scanning = library::scanning();
         let w = win.clone();
@@ -169,13 +171,13 @@ fn fill(win: &Window, content: &gtk::Box, query: &str) {
         }
         col.append(&lb);
     } else {
-        grid_or_list(win, &col, &videos, &records, s.video_grid, width);
+        grid_or_list(win, &col, &videos, &records, s.video_grid);
     }
     col.append(&bottom_space());
 }
 
 /// The videos as tiles (or rows), every one playing the list from there.
-fn grid_or_list(win: &Window, col: &gtk::Box, videos: &[Media], records: &std::collections::HashMap<String, resume::Record>, grid: bool, width: i32) {
+fn grid_or_list(win: &Window, col: &gtk::Box, videos: &[Media], records: &std::collections::HashMap<String, resume::Record>, grid: bool) {
     let all: Rc<Vec<Media>> = Rc::new(videos.to_vec());
     // Long libraries come in pages, so the tab opens quickly.
     let shown = Rc::new(std::cell::Cell::new(0usize));
@@ -189,11 +191,7 @@ fn grid_or_list(win: &Window, col: &gtk::Box, videos: &[Media], records: &std::c
             let from = shown.get();
             let to = (from + 120).min(all.len());
             if grid {
-                let cols = columns(width);
-                let tw = cards::tile_width(width, cols);
-                let fb = cards::flow();
-                fb.set_min_children_per_line(cols as u32);
-                fb.set_max_children_per_line(cols as u32);
+                let (fb, tw) = cards::grid(&win, columns);
                 fb.set_margin_start(20);
                 fb.set_margin_end(20);
                 for i in from..to {
@@ -245,7 +243,7 @@ pub fn folder_page(win: &Window, folder: &PathBuf) -> adw::NavigationPage {
             let (w, v2) = (win.clone(), v.clone());
             head.append(&pill_button(t("Play all"), move || crate::ui::actions::play_group(&w, &v2, false)));
             col.append(&head);
-            grid_or_list(&win, &col, &v, &resume::all(), s.video_grid, crate::ui::widgets::page_width(&win));
+            grid_or_list(&win, &col, &v, &resume::all(), s.video_grid);
             content.append(&col);
         })
     };
