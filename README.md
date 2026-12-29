@@ -136,7 +136,11 @@ the release notes, and check where it was built with the [GitHub CLI](https://cl
 
 ## Privacy
 
-ReelCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+ReelCtrl has no server of its own and no analytics. It only talks to:
+
+- **the streams and network places you open**
+
+Everything else works offline. The links on the You page open in your browser, only when you tap them.
 
 ## Security
 
