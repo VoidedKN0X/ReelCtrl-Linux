@@ -4,6 +4,10 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.23 (2026-12-29)
+
+Dragging a finger to the right over the film now seeks forward; only the way back worked. With the controls locked, a swipe or the Escape key no longer leaves the film, and "Controls locked" is shown instead. A second finger that comes later during a drag now only changes the picture's size and no longer makes the film jump. The film strip in the app icon no longer runs into one of the reel's holes.
+
 ## v1.0.22 (2026-12-29)
 
 The password in a stream's address (http://name:password@...) and keys in it were shown in "Recent streams", in "Information" and in the phone's media controls; they show as dots now. The address itself is still kept in the app's own files. The Videos page no longer keeps its old rows in memory each time you change the order. While you type, the text field stays in sight in a low window (the phone on its side, with the keyboard open), and there the tab bar steps aside; an empty page's text ends above the tab bar. Tested on a PC with the phone's system and made-up streams and music; the update from 1.0.21 with PIN unlock, the lists and "Recent streams" were also checked on a Fairphone 6.
