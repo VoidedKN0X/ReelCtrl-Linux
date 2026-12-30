@@ -110,7 +110,7 @@ fn groups_list(win: &Window, col: &gtk::Box, groups: Vec<Group>, genres: bool) {
     for g in groups {
         let sub = format!("{} · {}", p("{n} album", "{n} albums", g.albums as i64), p("{n} song", "{n} songs", g.songs.len() as i64));
         let r = adw::ActionRow::builder().title(gtk::glib::markup_escape_text(&g.name)).subtitle(&sub).activatable(true).build();
-        r.set_title_lines(1);
+        r.set_title_lines(3);
         let art = near.row(|| cards::picture(g.art.as_deref().map(crate::media::thumbs::Source::art), 44, 44, if genres { "tag-symbolic" } else { "avatar-default-symbolic" }));
         art.add_css_class(if genres { "row-art" } else { "artist-art" });
         r.add_prefix(&art);
@@ -246,7 +246,7 @@ pub fn album_page(win: &Window, key: &str) -> adw::NavigationPage {
     head.append(&art);
     let texts = vbox(4);
     texts.set_valign(gtk::Align::Center);
-    texts.append(&gtk::Label::builder().label(&a.name).xalign(0.0).wrap(true).css_classes(["title-3"]).build());
+    texts.append(&gtk::Label::builder().label(&a.name).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["title-3"]).build());
     let w = win.clone();
     let artist = gtk::Button::builder().child(&gtk::Label::builder().label(&a.artist).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).build()).css_classes(["flat", "accent-text", "link-button"]).halign(gtk::Align::Start).build();
     let artist_name = a.artist.clone();
@@ -267,7 +267,7 @@ pub fn album_page(win: &Window, key: &str) -> adw::NavigationPage {
     let lb = list();
     for (i, m) in a.songs.iter().enumerate() {
         let r = adw::ActionRow::builder().title(gtk::glib::markup_escape_text(&m.title())).activatable(true).build();
-        r.set_title_lines(2);
+        r.set_title_lines(3);
         if let Some(ar) = m.meta.artist.as_ref().filter(|ar| **ar != a.artist) {
             r.set_subtitle(&gtk::glib::markup_escape_text(ar));
         }

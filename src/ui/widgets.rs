@@ -53,6 +53,7 @@ pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup
     if let Some(t) = title {
         // SectionLabel: mono, upper case, in the muted tone.
         g.set_title(&glib::markup_escape_text(&t.to_uppercase()));
+        wrap_title(g.upcast_ref());
     }
     g.add_css_class("ctrl-group");
     if let Some(f) = footer {
@@ -63,6 +64,23 @@ pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup
         g.add(&l);
     }
     g
+}
+
+/// A long heading goes over two lines (GTK's own cuts it off with "…").
+fn wrap_title(w: &gtk::Widget) {
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        match ch.downcast_ref::<gtk::Label>() {
+            Some(l) if l.has_css_class("heading") => {
+                l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+                l.set_wrap(true);
+                l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            }
+            Some(_) => {}
+            None => wrap_title(&ch),
+        }
+        c = ch.next_sibling();
+    }
 }
 
 /// A row's icon in its small rounded tile (GroupRow: 36, 12 corners, the raised tone).
@@ -134,6 +152,65 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
     r
 }
 
+/// The title of a top bar: up to three lines at large text, two else, then "…". A word that alone is wider than the room
+/// the buttons leave gets smaller letters first, and breaks only when they'd be too small. `bar`: what stands in the bar.
+pub fn title_fits(title: &gtk::Label, bar: &adw::HeaderBar) {
+    fn fit(l: &gtk::Label, room: i32) {
+        use gtk::pango::{AttrFloat, AttrList, EllipsizeMode, WrapMode};
+        l.set_attributes(None);
+        if room <= 0 {
+            return;
+        }
+        l.set_lines(if gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304) { 3 } else { 2 });
+        l.set_ellipsize(EllipsizeMode::None);
+        l.set_wrap_mode(WrapMode::Word);
+        let mut scale = 1.0;
+        for _ in 0..3 {
+            let word = l.measure(gtk::Orientation::Horizontal, -1).0;
+            if word <= room {
+                break;
+            }
+            scale = f64::max(scale * room as f64 / word as f64 * 0.98, 0.65);
+            let small = AttrList::new();
+            small.insert(AttrFloat::new_scale(scale));
+            l.set_attributes(Some(&small));
+        }
+        l.set_wrap_mode(WrapMode::WordChar);
+        l.set_ellipsize(EllipsizeMode::End);
+    }
+    // (The bar's own padding, and the gaps between what stands in it.)
+    fn beside(l: &gtk::Label, bar: &adw::HeaderBar) -> i32 {
+        fn walk(w: &gtk::Widget, title: &gtk::Widget) -> i32 {
+            if w == title || !w.is_visible() {
+                return 0;
+            }
+            if w.is::<gtk::Button>() || w.is::<gtk::MenuButton>() {
+                return w.measure(gtk::Orientation::Horizontal, -1).1 + 7;
+            }
+            let (mut sum, mut c) = (0, w.first_child());
+            while let Some(x) = c {
+                sum += walk(&x, title);
+                c = x.next_sibling();
+            }
+            sum
+        }
+        walk(bar.upcast_ref(), l.upcast_ref()) + 40
+    }
+    let b = bar.downgrade();
+    let again = move |l: &gtk::Label, width: i32| {
+        if let Some(b) = b.upgrade().filter(|_| width > 0) {
+            fit(l, width - beside(l, &b));
+        }
+    };
+    let b2 = again.clone();
+    crate::ui::fit::when_sized(title, move |l, width| again(l, width));
+    title.connect_label_notify(move |l| {
+        if l.is_mapped() {
+            b2(l, l.root().map_or(0, |r| r.width()));
+        }
+    });
+}
+
 /// A pushed screen's top bar (ScreenTopBar): a 44 square back button with a thin edge, then the
 /// title on the left (18, semibold), and actions on the right (pack_end).
 #[derive(Clone)]
@@ -145,8 +222,9 @@ impl BackBar {
     /// [on_back]: None goes back a page (navigation.pop).
     pub fn new(title: &str, on_back: Option<Box<dyn Fn()>>) -> BackBar {
         let me = Self::bare("go-previous-symbolic", t("Back"), on_back);
-        let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).visible(!title.is_empty()).build();
-        me.hb.pack_start(&tl);
+        let tl = gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).valign(gtk::Align::Center).visible(!title.is_empty()).build();
+        me.hb.pack_start(&crate::ui::title_slot::Slot::around(&tl));
+        title_fits(&tl, &me.hb);
         me
     }
 
@@ -254,11 +332,11 @@ pub fn message_view(icon_name: &str, title: &str, body: Option<&str>, action: Op
     i.set_hexpand(true);
     tile.append(&i);
     b.append(&tile);
-    let tl = gtk::Label::builder().label(title).wrap(true).justify(gtk::Justification::Center).max_width_chars(28).css_classes(["title-3"]).build();
+    let tl = gtk::Label::builder().label(title).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).max_width_chars(28).css_classes(["title-3"]).build();
     tl.set_margin_top(4);
     b.append(&tl);
     if let Some(body) = body {
-        b.append(&gtk::Label::builder().label(body).wrap(true).justify(gtk::Justification::Center).max_width_chars(36).css_classes(["dim-label"]).build());
+        b.append(&gtk::Label::builder().label(body).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).max_width_chars(36).css_classes(["dim-label"]).build());
     }
     if let Some((l, on)) = action {
         let btn = gtk::Button::builder().label(l).css_classes(["pill", "suggested-action"]).halign(gtk::Align::Center).build();
@@ -268,12 +346,18 @@ pub fn message_view(icon_name: &str, title: &str, body: Option<&str>, action: Op
     b
 }
 
+/// The top of a sheet: a long title goes over two lines (GTK's own cuts it off with "…").
+fn sheet_bar(title: &str) -> adw::HeaderBar {
+    let l = gtk::Label::builder().label(title).css_classes(["title"]).justify(gtk::Justification::Center).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).build();
+    adw::HeaderBar::builder().title_widget(&l).build()
+}
+
 /// Picks one of [options] in a bottom sheet (ChoiceSheet); the current one has a check mark.
 pub fn choice_sheet<T: Clone + PartialEq + 'static>(parent: &impl IsA<gtk::Widget>, title: &str, options: Vec<(T, String)>, selected: Option<T>, on: impl Fn(T) + 'static) -> adw::Dialog {
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).margin_start(12).margin_end(12).margin_bottom(16).build();
     let d = adw::Dialog::builder().content_width(480).title(title).build();
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&sheet_bar(title));
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(560).child(&list).build();
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
@@ -297,7 +381,7 @@ pub fn choice_sheet<T: Clone + PartialEq + 'static>(parent: &impl IsA<gtk::Widge
 
 /// A small, bold, spaced label above a group of things (CtrlLabel).
 pub fn ctrl_label(text: &str) -> gtk::Label {
-    let l = gtk::Label::builder().label(text.to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).build();
+    let l = gtk::Label::builder().label(text.to_uppercase()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["ctrl-label"]).build();
     l.set_wrap(true);
     l
 }
@@ -367,7 +451,11 @@ pub fn on_width<T: 'static>(win: &adw::ApplicationWindow, owner: &impl IsA<gtk::
 
 /// A full-width button with an icon and a label: [accent] for the main action, else outlined.
 pub fn wide_button(icon_name: &str, text: &str, accent: bool, on: impl Fn() + 'static) -> gtk::Button {
-    let content = adw::ButtonContent::builder().icon_name(icon_name).label(text).build();
+    // (An AdwButtonContent leaves the icon at the far left when the words need two lines.)
+    let content = hbox(8);
+    content.set_halign(gtk::Align::Center);
+    content.append(&gtk::Image::from_icon_name(icon_name));
+    content.append(&gtk::Label::builder().label(text).justify(gtk::Justification::Center).build());
     let b = gtk::Button::builder().child(&content).css_classes([if accent { "accent-button" } else { "outline-button" }]).build();
     crate::ui::fit::button(&b);
     b.connect_clicked(move |_| on());
@@ -422,7 +510,7 @@ pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str) -> (adw::Dialog, gtk::
     body.set_margin_bottom(20);
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(640).child(&body).build();
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&sheet_bar(title));
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
     // Shown once the caller has filled it (a bottom sheet takes its height when it opens).

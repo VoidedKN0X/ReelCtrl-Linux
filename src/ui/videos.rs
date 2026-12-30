@@ -148,7 +148,7 @@ fn fill(win: &Window, content: &gtk::Box, query: &str) {
                         let art = cards::item_art(Some(&item), tile_w, tile_w * 9 / 16);
                         art.add_css_class("video-thumb");
                         b.append(&art);
-                        b.append(&gtk::Label::builder().label(&r.title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tile-title"]).max_width_chars(1).width_request(tile_w).build());
+                        b.append(&gtk::Label::builder().label(&r.title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tile-title"]).max_width_chars(1).width_request(tile_w).build());
                         cards::clickable(b.upcast(), move || crate::player::play(vec![crate::player::Item::from_uri(&uri)], 0, Default::default()), |_| {})
                     }
                 };
@@ -239,7 +239,7 @@ pub fn folder_page(win: &Window, folder: &PathBuf) -> adw::NavigationPage {
             let head = hbox(8);
             head.set_margin_start(20);
             head.set_margin_end(20);
-            head.append(&gtk::Label::builder().label(f("{n} in {folder}", &[("n", &p("{n} video", "{n} videos", v.len() as i64)), ("folder", &folder.to_string_lossy())])).xalign(0.0).wrap(true).hexpand(true).css_classes(["dim-label", "caption"]).build());
+            head.append(&gtk::Label::builder().label(f("{n} in {folder}", &[("n", &p("{n} video", "{n} videos", v.len() as i64)), ("folder", &folder.to_string_lossy())])).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).hexpand(true).css_classes(["dim-label", "caption"]).build());
             let (w, v2) = (win.clone(), v.clone());
             head.append(&pill_button(t("Play all"), move || crate::ui::actions::play_group(&w, &v2, false)));
             col.append(&head);

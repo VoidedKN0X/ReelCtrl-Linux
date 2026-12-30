@@ -28,7 +28,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             for r in list.into_iter().take(300) {
                 let item = Item::from_uri(&r.uri);
                 let row = adw::ActionRow::builder().title(glib::markup_escape_text(&r.title)).activatable(true).build();
-                row.set_title_lines(2);
+                row.set_title_lines(3);
                 let mut sub = vec![date_time(r.last_ms, false)];
                 if r.played {
                     sub.push(t("played").to_string());

@@ -190,7 +190,7 @@ pub fn page(win: &Window, id: u64) -> adw::NavigationPage {
             for (i, e) in pl.items.iter().enumerate() {
                 let item = Item::from_entry(e);
                 let r = adw::ActionRow::builder().title(glib::markup_escape_text(&item.title)).activatable(true).build();
-                r.set_title_lines(2);
+                r.set_title_lines(3);
                 let sub = [item.artist.clone(), (item.duration_ms > 0).then(|| duration(item.duration_ms))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
                 if !sub.is_empty() {
                     r.set_subtitle(&glib::markup_escape_text(&sub));

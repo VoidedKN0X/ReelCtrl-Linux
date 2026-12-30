@@ -41,6 +41,7 @@ mod haptic;
 mod i18n;
 mod intact;
 mod media;
+mod picsize;
 mod player;
 mod rt;
 mod saved;

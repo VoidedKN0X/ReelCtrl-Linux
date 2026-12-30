@@ -25,6 +25,8 @@ struct Pad {
     finger: gtk::Button,
     keys: RefCell<Vec<gtk::Button>>,
     bottom: gtk::Box,
+    /// The phone's own password is being asked for ("Forgot PIN?").
+    asking: Cell<bool>,
 }
 
 impl Pad {
@@ -38,7 +40,7 @@ impl Pad {
     /// or changes. (Only the page of a stack that shows is seen or read aloud; its size is that of the largest.)
     fn keep_room(&self, texts: &[&str]) {
         for x in texts {
-            let l = gtk::Label::builder().label(*x).wrap(true).justify(gtk::Justification::Center).max_width_chars(32).accessible_role(gtk::AccessibleRole::Presentation).build();
+            let l = gtk::Label::builder().label(*x).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).max_width_chars(32).accessible_role(gtk::AccessibleRole::Presentation).build();
             l.update_state(&[gtk::accessible::State::Hidden(true)]);
             self.room.add_child(&l);
         }
@@ -54,15 +56,63 @@ impl Pad {
         }
     }
     fn set_enabled(&self, on: bool) {
+        // (A wait that ends or a PIN that was checked meanwhile doesn't turn them on under the prompt.)
+        let on = on && !self.asking.get();
         for k in self.keys.borrow().iter() {
             k.set_sensitive(on);
         }
         self.ok.set_sensitive(on);
     }
+    /// Back to where the text is: on its side the page is longer than the window, and who had scrolled down to the last digits
+    /// saw neither the dots nor "Wrong PIN". (Once after a try and at a new step, never from the countdown: the page would go
+    /// up every second.)
+    fn to_top(&self) {
+        if let Some(v) = self.root.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>() {
+            v.set_scroll_to_focus(false);
+            if let Some(a) = v.vadjustment() {
+                a.set_value(0.0);
+            }
+        }
+    }
     fn clear(&self) {
         self.pin.borrow_mut().clear();
         self.show_pin();
     }
+}
+
+/// A hardware keyboard goes on typing here when nothing has the focus any more: a button that can't be pressed for a while
+/// loses it, and a page that opens under the lock takes it away.
+fn keep_keys(root: &gtk::Box) {
+    let watched: Rc<Cell<Option<(gtk::Window, glib::SignalHandlerId)>>> = Rc::default();
+    let w2 = watched.clone();
+    root.connect_map(move |root| {
+        let Some(win) = root.root().and_downcast::<gtk::Window>() else { return };
+        let root = root.downgrade();
+        let id = win.connect_focus_widget_notify(move |_| {
+            let root = root.clone();
+            glib::idle_add_local_once(move || {
+                if let Some(root) = root.upgrade().filter(|r| r.is_mapped() && r.root().is_some_and(|w| w.focus().is_none())) {
+                    root.grab_focus();
+                }
+            });
+        });
+        w2.set(Some((win, id)));
+    });
+    root.connect_unmap(move |_| {
+        if let Some((win, id)) = watched.take() {
+            win.disconnect(id);
+        }
+    });
+}
+
+/// Turned on its side while locked the page went to its end: GTK scrolls to what has the focus, which is the whole page. Only
+/// who goes through the keys with Tab or the arrows gets that.
+fn still(root: &gtk::Box) -> gtk::ScrolledWindow {
+    let s = scrolled(root);
+    if let Some(v) = s.child().and_downcast::<gtk::Viewport>() {
+        v.set_scroll_to_focus(false);
+    }
+    s
 }
 
 /// The Ctrl lock layout: badge, "VKNXWORKS · CTRL", the title, PIN dots and a 3-column keypad.
@@ -84,9 +134,9 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     root.append(&badge);
     let brand = gtk::Label::builder().label("VKNXWORKS · CTRL").css_classes(["brand"]).build();
     root.append(&brand);
-    let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).wrap(true).justify(gtk::Justification::Center).build();
+    let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).build();
     root.append(&tl);
-    let message = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).max_width_chars(32).css_classes(["dim-label"]).build();
+    let message = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).max_width_chars(32).css_classes(["dim-label"]).build();
     message.set_valign(gtk::Align::Start);
     let room = gtk::Stack::new();
     room.add_child(&message);
@@ -100,7 +150,7 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     let finger = gtk::Button::builder().icon_name("auth-fingerprint-symbolic").css_classes(["pin-key"]).tooltip_text(t("Use fingerprint")).build();
     finger.update_property(&[gtk::accessible::Property::Label(t("Use fingerprint"))]);
     finger.set_widget_name(if fingerprint.is_some() { "on" } else { "" });
-    let p = Rc::new(Pad { root, message, room, dots, pin: RefCell::new(String::new()), ok: ok.clone(), finger: finger.clone(), keys: RefCell::new(vec![]), bottom: vbox(0) });
+    let p = Rc::new(Pad { root, message, room, dots, pin: RefCell::new(String::new()), ok: ok.clone(), finger: finger.clone(), keys: RefCell::new(vec![]), bottom: vbox(0), asking: Cell::new(false) });
     for (i, d) in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].iter().enumerate() {
         let (r, c) = ((i / 3) as i32, (i % 3) as i32);
         if d.is_empty() {
@@ -150,27 +200,49 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     // A hardware keyboard works too.
     let keys = gtk::EventControllerKey::new();
     let (p2, s) = (p.clone(), on_submit.clone());
+    // (Before the button that has the focus: Enter typed that digit instead of giving the PIN.)
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     keys.connect_key_pressed(move |_, key, _, _| {
+        // (Off while a PIN is checked and after too many tries, as the buttons are.)
+        let on = p2.ok.is_sensitive();
         if let Some(c) = key.to_unicode().filter(|c| c.is_ascii_digit()) {
-            if p2.pin.borrow().len() < PIN_MAX {
-                p2.pin.borrow_mut().push(c);
+            if on {
+                if p2.pin.borrow().len() < PIN_MAX {
+                    p2.pin.borrow_mut().push(c);
+                }
+                // (After "Forgot PIN?" and Cancel that button has the focus: Enter is for the PIN again.)
+                if p2.bottom.focus_child().is_some() {
+                    p2.root.grab_focus();
+                }
                 p2.show_pin();
             }
         } else if key == gtk::gdk::Key::BackSpace {
-            p2.pin.borrow_mut().pop();
-            p2.show_pin();
+            if on {
+                p2.pin.borrow_mut().pop();
+                p2.show_pin();
+            }
         } else if key == gtk::gdk::Key::Return || key == gtk::gdk::Key::KP_Enter {
+            // (The fingerprint and "Forgot PIN?".)
+            if p2.bottom.focus_child().is_some() || p2.finger.has_focus() {
+                return glib::Propagation::Proceed;
+            }
             let pin = p2.pin.borrow().clone();
-            if pin.len() >= PIN_MIN {
+            if on && pin.len() >= PIN_MIN {
                 s(pin);
             }
         } else {
+            if matches!(key, gtk::gdk::Key::Tab | gtk::gdk::Key::ISO_Left_Tab | gtk::gdk::Key::Up | gtk::gdk::Key::Down | gtk::gdk::Key::Left | gtk::gdk::Key::Right) {
+                if let Some(v) = p2.root.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>() {
+                    v.set_scroll_to_focus(true);
+                }
+            }
             return glib::Propagation::Proceed;
         }
         glib::Propagation::Stop
     });
     p.root.add_controller(keys);
     p.root.set_focusable(true);
+    keep_keys(&p.root);
     p.show_pin();
     // For checking on a device: REELCTRL_PIN=<pin> enters that PIN on every pad (twice for a
     // new PIN), the way a finger would.
@@ -196,7 +268,9 @@ fn lockout_ticker(p: &Rc<Pad>) {
     let p2 = p.clone();
     glib::timeout_add_local(std::time::Duration::from_millis(500), move || {
         let left = lock::lockout_remaining();
-        if left > 0 {
+        if p2.asking.get() {
+            glib::ControlFlow::Continue
+        } else if left > 0 {
             p2.set_message(&f("Too many tries. Try again in {seconds} s", &[("seconds", &left)]), true);
             p2.set_enabled(false);
             glib::ControlFlow::Continue
@@ -334,6 +408,7 @@ pub fn lock_screen(win: &Window) {
                         p2.clear();
                         p2.set_enabled(true);
                         p2.set_message(refused(r), true);
+                        p2.to_top();
                         crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                         if lock::lockout_remaining() > 0 {
                             lockout_ticker(&p2);
@@ -374,7 +449,7 @@ pub fn lock_screen(win: &Window) {
     if lock::lockout_remaining() > 0 {
         lockout_ticker(&p);
     }
-    crate::ui::cover::show(win.widget(), &scrolled(&p.root));
+    crate::ui::cover::show(win.widget(), &still(&p.root));
     p.root.grab_focus();
     if use_fp {
         // Asked on every lock, while this page shows in the window in front (weak: the page holds this).
@@ -382,7 +457,7 @@ pub fn lock_screen(win: &Window) {
         ask.replace(Some(fprint::offer(&p.root, fprint::Page {
             fingers: Box::new(|| Some(lock::known_fingers()).filter(|_| lock::fingerprint_enabled() && !lock::pin_required() && lock::lockout_remaining() == 0)),
             asking: Box::new(move |on| {
-                let Some(p) = weak.upgrade() else { return };
+                let Some(p) = weak.upgrade().filter(|p| !p.asking.get()) else { return };
                 if on {
                     p.set_message(t("Use fingerprint"), false);
                 } else if p.message.label() == t("Use fingerprint") {
@@ -417,19 +492,44 @@ pub fn lock_screen(win: &Window) {
     }
 }
 
+/// The phone's own password, before anything is deleted. The keys are off meanwhile; a finger can still open the app, and
+/// then nothing is deleted.
+async fn owner_agrees(win: &Window, p: &Pad) -> bool {
+    if p.asking.replace(true) {
+        return false;
+    }
+    p.set_message(t("Confirm with your phone's password"), false);
+    p.set_enabled(false);
+    p.bottom.set_sensitive(false);
+    p.clear();
+    let at = lock::locks();
+    let yes = crate::data::guard::phone_password().await;
+    p.asking.set(false);
+    p.bottom.set_sensitive(true);
+    p.set_enabled(lock::lockout_remaining() == 0);
+    // (A finger or the PIN may have opened it while the prompt was there; locked again, it asks anew.)
+    if !crate::ui::cover::shown(win.widget()) || lock::locks() != at || !p.root.is_mapped() {
+        return false;
+    }
+    if !yes {
+        p.set_message(t("Couldn't confirm it's you. Nothing was deleted."), true);
+        p.to_top();
+    }
+    yes
+}
+
 /// "Forgot PIN?": the PIN can't be recovered, and skipping it would make the lock pointless, so
 /// what the lock protects goes: the history and positions, playlists and ReelCtrl's settings, and
 /// the lock is turned off. Your videos and music aren't touched.
 fn forgot(win: &Window, pad: &Rc<Pad>) {
     let (w, pad) = (win.clone(), pad.clone());
     crate::ui::cover::own(|| confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. ReelCtrl will forget your history, positions and playlists (what the lock protects), reset its settings and turn the app lock off. Your videos and music aren't touched."), t("Reset the app lock"), true, move || {
-        let pad = pad.clone();
+        let (w2, pad) = (w.clone(), pad.clone());
         crate::ui::cover::own(|| confirm(w.widget(), t("Delete history and playlists for good?"), t("Everything you watched and heard, where you stopped and every playlist is deleted. Without a backup you made yourself they can't be brought back."), t("Delete"), true, move || {
-            let pad = pad.clone();
+            let (w, pad) = (w2.clone(), pad.clone());
             rt::spawn_local(async move {
                 // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
-                if !crate::data::guard::phone_password().await {
-                    pad.set_message(t("Couldn't show the screen lock prompt"), true);
+                if !owner_agrees(&w, &pad).await {
                     return;
                 }
                 if let Some(p) = crate::player::active() {
@@ -556,9 +656,11 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                             } else {
                                 step.set(1);
                                 p2.set_message(&intro, false);
+                                p2.to_top();
                             }
                         } else {
                             p2.set_message(refused(r), true);
+                            p2.to_top();
                             crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                             if lock::lockout_remaining() > 0 {
                                 lockout_ticker(&p2);
@@ -570,12 +672,14 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                     p.clear();
                     if lock::too_easy(&pin) {
                         p.set_message(t("Too easy to guess. Try a less obvious PIN."), true);
+                        p.to_top();
                         crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                         return;
                     }
                     first.replace(pin);
                     step.set(2);
                     p.set_message(t("Enter the same PIN again"), false);
+                    p.to_top();
                 }
                 _ => {
                     p.clear();
@@ -583,6 +687,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                         first.borrow_mut().clear();
                         step.set(1);
                         p.set_message(t("The PINs didn't match. Start again."), true);
+                        p.to_top();
                         crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                         return;
                     }
@@ -603,7 +708,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
         // Android's PIN pad has no top bar (the system back leaves it); Phosh has no back gesture, so a
         // back button without a title (the pad shows it).
         tv.add_top_bar(&crate::ui::widgets::BackBar::new("", None).hb);
-        tv.set_content(Some(&scrolled(&p.root)));
+        tv.set_content(Some(&still(&p.root)));
         tv
     }).build();
     page_cell.replace(Some(page.clone()));

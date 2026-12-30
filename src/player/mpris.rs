@@ -93,6 +93,25 @@ struct State {
     can_next: bool,
 }
 
+/// Whether the phone's own shell may read this cover: never one the app itself wouldn't open. (Asked at every change of the
+/// player, so the last answer is kept.)
+fn for_the_shell(art: &std::path::Path) -> bool {
+    thread_local! {
+        static LAST: RefCell<Option<(std::path::PathBuf, bool)>> = const { RefCell::new(None) };
+    }
+    LAST.with(|l| {
+        let mut l = l.borrow_mut();
+        match &*l {
+            Some((p, ok)) if p == art => *ok,
+            _ => {
+                let ok = crate::picsize::file_opens(art, crate::picsize::SENT);
+                *l = Some((art.to_path_buf(), ok));
+                ok
+            }
+        }
+    })
+}
+
 fn state_of(p: Option<&Player>) -> State {
     let Some(p) = p.filter(|p| !p.finished.get()) else { return State::default() };
     let Some(item) = p.current() else { return State::default() };
@@ -106,7 +125,7 @@ fn state_of(p: Option<&Player>) -> State {
         title: item.title.clone(),
         artist: item.artist.clone(),
         album: item.album.clone(),
-        art: item.art.as_ref().and_then(|a| glib::filename_to_uri(a, None).ok()).map(|u| u.to_string()),
+        art: item.art.as_ref().filter(|a| for_the_shell(a)).and_then(|a| glib::filename_to_uri(a, None).ok()).map(|u| u.to_string()),
         video: item.video,
         mtime: item.mtime,
         duration_ms: if st.duration_ms > 0 { st.duration_ms } else { item.duration_ms },

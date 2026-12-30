@@ -121,7 +121,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     card.append(&tile);
     let who = vbox(4);
     who.set_valign(gtk::Align::Center);
-    who.append(&gtk::Label::builder().label(device_name()).xalign(0.0).wrap(true).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["title-2"]).build());
+    who.append(&gtk::Label::builder().label(device_name()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["title-2"]).build());
     let items = library::items();
     let videos = items.iter().filter(|m| m.is_video()).count();
     who.append(&label(&format!("{} · {}", p("{n} video", "{n} videos", videos as i64), p("{n} song", "{n} songs", (items.len() - videos) as i64)), &["mono", "dim-label"]));
@@ -150,14 +150,15 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     foot.set_margin_top(18);
     let w = win.clone();
     foot.append(&wide_button("reelctrl-heart-symbolic", t("Support ReelCtrl"), true, move || open_uri(w.widget(), SPONSOR_URL)));
-    foot.append(&gtk::Label::builder().label(t("Google-free · Telemetry-free · arm64").to_uppercase()).justify(gtk::Justification::Center).wrap(true).css_classes(["footer-badges"]).build());
-    foot.append(&gtk::Label::builder().label(f("ReelCtrl {version} · VKNXWorks", &[("version", &env!("CARGO_PKG_VERSION"))])).justify(gtk::Justification::Center).wrap(true).css_classes(["mono", "dim-label"]).build());
+    foot.append(&gtk::Label::builder().label(t("Google-free · Telemetry-free · arm64").to_uppercase()).justify(gtk::Justification::Center).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["footer-badges"]).build());
+    foot.append(&gtk::Label::builder().label(f("ReelCtrl {version} · VKNXWorks", &[("version", &env!("CARGO_PKG_VERSION"))])).justify(gtk::Justification::Center).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["mono", "dim-label"]).build());
     col.append(&foot);
 
     let tv = adw::ToolbarView::new();
     let bar = BackBar::bare("window-close-symbolic", t("Close"), None);
     let head = ctrl_label(t("Profile"));
     head.set_xalign(0.5);
+    head.set_wrap(false);
     bar.hb.set_title_widget(Some(&head));
     bar.pack_end(&gtk::Box::builder().width_request(44).build());
     tv.add_top_bar(&bar.hb);

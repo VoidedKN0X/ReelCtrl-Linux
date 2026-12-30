@@ -144,8 +144,8 @@ pub fn open_now_playing(win: &Window) {
     let (art, set_art) = art_slot(300, "now-art");
     art.set_margin_bottom(10);
     col.append(&art);
-    let title = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).css_classes(["title-2"]).build();
-    let sub = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).css_classes(["dim-label"]).build();
+    let title = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).css_classes(["title-2"]).build();
+    let sub = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).css_classes(["dim-label"]).build();
     col.append(&title);
     col.append(&sub);
     let seek = gtk::Scale::builder().orientation(gtk::Orientation::Horizontal).draw_value(false).css_classes(["now-seek"]).margin_top(8).build();
@@ -278,10 +278,10 @@ pub fn open_queue(win: &Window) {
             let cur = p.index();
             for (i, item) in p.queue().into_iter().enumerate() {
                 let r = adw::ActionRow::builder().title(glib::markup_escape_text(&item.title)).activatable(true).build();
-                r.set_title_lines(1);
+                r.set_title_lines(3);
                 if let Some(a) = &item.artist {
                     r.set_subtitle(&glib::markup_escape_text(a));
-                    r.set_subtitle_lines(1);
+                    r.set_subtitle_lines(2);
                 }
                 let art = cards::item_art(Some(&item), 40, 40);
                 art.add_css_class("queue-art");

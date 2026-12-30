@@ -43,7 +43,7 @@ struct Ui {
     ab_label: gtk::Label,
     spinner: adw::Spinner,
     hint: gtk::Label,
-    notice: gtk::Box,
+    notice: adw::WrapBox,
     notice_text: gtk::Label,
     start_over: gtk::Button,
     placeholder: gtk::Box,
@@ -298,7 +298,7 @@ fn build(p: &Rc<Player>) -> Ui {
     ic.set_hexpand(true);
     tile.append(&ic);
     placeholder.append(&tile);
-    let placeholder_title = gtk::Label::builder().css_classes(["player-title"]).wrap(true).justify(gtk::Justification::Center).max_width_chars(30).build();
+    let placeholder_title = gtk::Label::builder().css_classes(["player-title"]).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).max_width_chars(30).build();
     placeholder.append(&placeholder_title);
     root.add_overlay(&placeholder);
 
@@ -343,7 +343,7 @@ fn build(p: &Rc<Player>) -> Ui {
     let seek_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     let position = gtk::Label::builder().label("0:00").css_classes(["player-mono"]).build();
     seek_row.append(&position);
-    let chapter = gtk::Button::builder().css_classes(["flat", "player-flat", "player-chapter"]).tooltip_text(t("Chapters")).hexpand(true).halign(gtk::Align::Center).visible(false).build();
+    let chapter = gtk::Button::builder().css_classes(["flat", "player-flat", "player-chapter"]).tooltip_text(t("Chapters")).hexpand(true).halign(gtk::Align::Center).can_shrink(true).visible(false).build();
     seek_row.append(&chapter);
     let spacer = gtk::Box::builder().hexpand(true).build();
     seek_row.append(&spacer);
@@ -377,19 +377,34 @@ fn build(p: &Rc<Player>) -> Ui {
     let spinner = adw::Spinner::builder().halign(gtk::Align::Center).valign(gtk::Align::Center).can_target(false).build();
     spinner.set_size_request(48, 48);
     root.add_overlay(&spinner);
-    let hint = gtk::Label::builder().css_classes(["player-hint"]).halign(gtk::Align::Center).valign(gtk::Align::Center).can_target(false).visible(false).build();
+    let hint = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).margin_start(12).margin_end(12).css_classes(["player-hint"]).halign(gtk::Align::Center).valign(gtk::Align::Center).can_target(false).visible(false).build();
     root.add_overlay(&hint);
-    let notice = gtk::Box::builder().spacing(8).css_classes(["player-notice"]).halign(gtk::Align::Center).valign(gtk::Align::Start).margin_top(76).visible(false).build();
-    let notice_text = gtk::Label::builder().build();
+    // (In very large text the button goes under the words.)
+    let notice = adw::WrapBox::builder().child_spacing(8).align(0.5).css_classes(["player-notice"]).halign(gtk::Align::Center).valign(gtk::Align::Start).margin_top(76).margin_start(12).margin_end(12).visible(false).build();
+    let notice_text = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).justify(gtk::Justification::Center).build();
     let start_over = gtk::Button::builder().label(t("Start over")).css_classes(["flat", "accent-text"]).visible(false).build();
     notice.append(&notice_text);
     notice.append(&start_over);
     root.add_overlay(&notice);
+    // On its side there is no room between the top row and the big buttons: "Start over" lay over pause and forward. There it
+    // stands at the start edge, beside them.
+    let (n2, top2, center2) = (notice.clone(), top.clone(), center.clone());
+    root.connect_get_child_position(move |o, w| {
+        if w != n2.upcast_ref::<gtk::Widget>() || o.height() >= 480 || o.width() <= o.height() {
+            return None;
+        }
+        let wide = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1);
+        let (least, natural, ..) = wide(w);
+        // (All of it with the margins, as GTK counts here.)
+        let width = natural.min((o.width() - wide(center2.upcast_ref()).1) / 2).max(least);
+        let height = w.measure(gtk::Orientation::Vertical, width).1;
+        Some(gtk::gdk::Rectangle::new(0, top2.margin_top() + top2.height() + 2 - w.margin_top(), width, height))
+    });
 
     let error = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["player-error"]).visible(false).build();
     let inner = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(14).halign(gtk::Align::Center).valign(gtk::Align::Center).vexpand(true).margin_start(32).margin_end(32).build();
-    inner.append(&gtk::Label::builder().label(t("This won't play")).css_classes(["title-2"]).wrap(true).build());
-    let error_text = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).css_classes(["player-muted"]).max_width_chars(44).build();
+    inner.append(&gtk::Label::builder().label(t("This won't play")).css_classes(["title-2"]).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).build());
+    let error_text = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).css_classes(["player-muted"]).max_width_chars(44).build();
     inner.append(&error_text);
     let eb = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(10).halign(gtk::Align::Center).build();
     let retry = gtk::Button::builder().label(t("Try again")).css_classes(["pill-button"]).build();

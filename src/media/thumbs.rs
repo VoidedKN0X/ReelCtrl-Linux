@@ -127,7 +127,14 @@ fn uri(path: &Path) -> String {
 
 /// A picture file (album art) scaled to at most `px` on its longer side.
 fn picture(path: &Path, px: u32) -> Option<gdk::Texture> {
-    let pb = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(path, px as i32, px as i32, true).ok()?;
+    // (A cover comes with the music, from anywhere: a damaged one could keep the reader of pictures busy without end.)
+    if !crate::picsize::file_opens(path, crate::picsize::OWN) {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok().filter(|b| crate::picsize::opens(b, crate::picsize::OWN))?;
+    let _turn = crate::picsize::turn_for(&bytes);
+    let from = gtk::gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(bytes));
+    let pb = gtk::gdk_pixbuf::Pixbuf::from_stream_at_scale(&from, px as i32, px as i32, true, gtk::gio::Cancellable::NONE).ok()?;
     #[allow(deprecated)]
     Some(gdk::Texture::for_pixbuf(&pb))
 }
@@ -142,7 +149,8 @@ pub fn load_blocking(path: &Path, art: bool, mtime: i64, px: u32) -> Option<gdk:
     let u = uri(path);
     let file = store_dir().join(dir).join(format!("{}.png", md5_hex(u.as_bytes())));
     if let Ok(bytes) = std::fs::read(&file) {
-        if text_of(&bytes, "Thumb::MTime").and_then(|m| m.parse::<i64>().ok()) == Some(mtime) {
+        // (Any program may have put it there.)
+        if text_of(&bytes, "Thumb::MTime").and_then(|m| m.parse::<i64>().ok()) == Some(mtime) && crate::picsize::opens(&bytes, crate::picsize::OWN) {
             if let Ok(t) = gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes)) {
                 return Some(t);
             }

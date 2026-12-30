@@ -98,12 +98,12 @@ pub fn video_tile(m: &Media, rec: Option<&Record>, w: i32, on: impl Fn() + 'stat
     art.add_css_class("video-thumb");
     badges(&art, m.meta.duration_ms, rec);
     b.append(&art);
-    let title = gtk::Label::builder().label(m.title()).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).lines(2).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["tile-title"]).build();
+    let title = gtk::Label::builder().label(m.title()).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).lines(3).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["tile-title"]).build();
     title.set_max_width_chars(1);
     title.set_width_request(w);
     b.append(&title);
     let sub = if m.meta.height > 0 { format!("{}p · {}", m.meta.height.min(m.meta.width), crate::ui::util::size(m.size)) } else { crate::ui::util::size(m.size) };
-    b.append(&gtk::Label::builder().label(sub).xalign(0.0).max_width_chars(1).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["mono", "dim-label", "caption"]).build());
+    b.append(&gtk::Label::builder().label(sub).xalign(0.0).max_width_chars(1).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["mono", "dim-label", "caption"]).build());
     clickable(b.upcast(), on, menu)
 }
 
@@ -134,10 +134,10 @@ pub fn clickable(w: gtk::Widget, on: impl Fn() + 'static, menu: impl Fn(&gtk::Wi
 /// A list row for a file: art, title, a line under it, its length, and a menu button.
 pub fn media_row(m: &Media, sub: &str, rec: Option<&Record>, on: impl Fn() + 'static, menu: impl Fn(&gtk::Widget) + 'static + Clone) -> adw::ActionRow {
     let r = adw::ActionRow::builder().title(glib::markup_escape_text(&m.title())).activatable(true).build();
-    r.set_title_lines(2);
+    r.set_title_lines(3);
     if !sub.is_empty() {
         r.set_subtitle(&glib::markup_escape_text(sub));
-        r.set_subtitle_lines(1);
+        r.set_subtitle_lines(2);
     }
     let (w, h) = if m.is_video() { (80, 45) } else { (44, 44) };
     let art = media_art(m, w, h);
@@ -176,11 +176,11 @@ pub fn album_card(art: Option<&std::path::Path>, title: &str, sub: &str, w: i32,
     let pic = picture(art.map(Source::art), w, w, "media-optical-cd-audio-symbolic");
     pic.add_css_class("album-art");
     b.append(&pic);
-    let l = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tile-title"]).build();
+    let l = gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["tile-title"]).build();
     l.set_max_width_chars(1);
     l.set_width_request(w);
     b.append(&l);
-    let s = gtk::Label::builder().label(sub).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["dim-label", "caption"]).build();
+    let s = gtk::Label::builder().label(sub).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["dim-label", "caption"]).build();
     s.set_max_width_chars(1);
     b.append(&s);
     clickable(b.upcast(), on, menu)

@@ -28,6 +28,7 @@ pub mod settings;
 pub mod soak;
 pub mod stream;
 pub mod util;
+pub mod title_slot;
 pub mod videos;
 pub mod widgets;
 pub mod window;
