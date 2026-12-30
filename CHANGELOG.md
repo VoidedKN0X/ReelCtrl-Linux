@@ -4,6 +4,18 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.24 (2026-12-30)
+
+**The player with very large text.** A long chapter name made the player wider than the screen, so that "Lock", "Forward" and "Playback options" could be out of reach. It is cut now, and everything stays in sight, also with the phone on its side. "Resumed at …" and "Start over" no longer lie over the pause and forward buttons there.
+
+**Long names go on in the next line** instead of being cut: titles of videos, albums, playlists and pages, in normal and very large text.
+
+**Damaged pictures.** JPEG XL covers aren't opened any more, whatever their name says: a damaged one could keep a processor core busy until ReelCtrl was closed. Covers of an enormous size aren't opened either. The usual symbol shows instead, and only a checked cover goes to your phone's lock screen.
+
+**The lock page on its side.** It starts at its top and goes back there after a wrong PIN, so "Wrong PIN" is in sight. With a keyboard, Enter gives your PIN also when a digit button has the focus; before, it typed that digit. And "Forgot PIN?" erases nothing any more if you opened the app with your finger while your phone was still asking for its password.
+
+Tested on a PC with the phone's system and made-up videos and music: the pages in German and French in very large text and with long names; the player upright and on its side; damaged and enormous covers and stored thumbnails; the PIN page with a keyboard and by touch, "Forgot PIN?" refused and agreed to; 400 starts, half of them locked. On a Fairphone 6: the update from 1.0.23 with a PIN, a wrong and the right PIN, a video without sound, "Forgot PIN?" refused, five starts while locked. Not tried: the phone's own password prompt and fingerprint reader.
+
 ## v1.0.23 (2026-12-29)
 
 Dragging a finger to the right over the film now seeks forward; only the way back worked. With the controls locked, a swipe or the Escape key no longer leaves the film, and "Controls locked" is shown instead. A second finger that comes later during a drag now only changes the picture's size and no longer makes the film jump. The film strip in the app icon no longer runs into one of the reel's holes.
