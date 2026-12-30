@@ -4,6 +4,14 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.26 (2026-12-30)
+
+in Settings the switches have the same icons, in the same place, as the other rows.
+
+**Better with large text:** the words in empty text fields are shown whole, a file's size stays on one line with its unit, and short messages no longer break a word.
+
+Checked on a PC with the phone's system and made-up data: a song from an address that stops answering, with other places asked for meanwhile; the pages in German and French with large text and long names; the app lock turned on and off with both keyring services; 400 starts one after another, half of them with the app lock on and half on one processor core. On a Fairphone 6: updated from the last version with an app PIN, a wrong and the right PIN, five starts. Not tried: a real finger on the screen.
+
 ## v1.0.25 (2026-12-30)
 
 a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and ReelCtrl opens by itself after the answer. Before, the page could stand still.
