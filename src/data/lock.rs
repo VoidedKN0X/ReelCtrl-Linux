@@ -383,7 +383,10 @@ async fn check_pin(pin: String, still: impl Fn() -> bool) -> PinResult {
     // Read first: without it nothing can be checked, so nothing is counted either.
     let t0 = std::time::Instant::now();
     let dbg = hook_os!("REELCTRL_DEBUG").is_some();
-    let file = match kr_get("lock").await {
+    // (Without the 15 s of keys.rs: every step has its own limit in guard.rs, and the question about the keyring's
+    // password stays up for two minutes, so there is time to type it.)
+    crate::data::guard::ask_again();
+    let file = match crate::data::guard::keyring(crate::app_id(), "lock", crate::data::guard::Secret::Get).await {
         Ok(Some(b)) => serde_json::from_slice::<VaultFile>(&b).ok(),
         Ok(None) => None,
         Err(()) => return PinResult::NoKeyring,
