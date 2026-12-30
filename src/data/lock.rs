@@ -482,6 +482,12 @@ pub async fn unlock_with_fingerprint() -> bool {
     true
 }
 
+/// The keyring is open, or its question was answered (it stays up for two minutes).
+pub async fn keyring_opens() -> bool {
+    crate::data::guard::ask_again();
+    crate::data::guard::keyring(crate::app_id(), "lock", crate::data::guard::Secret::Get).await.is_ok()
+}
+
 /// "Forgot PIN?": the vault and its copies go (the history, values and settings are removed by the caller).
 /// False: the keyring didn't answer, and the lock is still on.
 pub async fn reset() -> bool {

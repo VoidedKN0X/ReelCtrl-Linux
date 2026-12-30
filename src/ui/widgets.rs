@@ -635,15 +635,31 @@ pub fn word_fits(l: &gtk::Label, room: i32) {
     l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
 }
 
-/// The name in the tab bar's pill: smaller letters when the bar, with the icons beside it, would be wider than the window.
+/// The name in the tab bar's pill: smaller letters when the bar, with the icons beside it, would be wider than the window. On
+/// a window of 360 px the icons stand closer together ("Playlists" was cut there).
 pub fn tab_fits(bar: &gtk::Box, name: &gtk::Label) {
-    let bar = bar.downgrade();
-    crate::ui::fit::when_sized(name, move |l, width| {
-        let Some(bar) = bar.upgrade() else { return };
+    fn fit(bar: &gtk::Box, l: &gtk::Label, width: i32) {
         l.set_attributes(None);
         l.set_ellipsize(gtk::pango::EllipsizeMode::None);
         let wide = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).0;
         word_fits(l, width - 16 - (wide(bar.upcast_ref()) - wide(l.upcast_ref())));
         l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    }
+    let bar = bar.downgrade();
+    crate::ui::fit::when_sized(name, move |l, width| {
+        let Some(bar) = bar.upgrade() else { return };
+        let close = large_text() || width < 380;
+        if close == bar.has_css_class("large") {
+            return fit(&bar, l, width);
+        }
+        if close { bar.add_css_class("large") } else { bar.remove_css_class("large") }
+        // (Until the next frame the bar still measures as before.)
+        let bar = bar.downgrade();
+        l.add_tick_callback(move |l, _| {
+            if let Some(bar) = bar.upgrade() {
+                fit(&bar, l, width);
+            }
+            gtk::glib::ControlFlow::Break
+        });
     });
 }

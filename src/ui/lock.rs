@@ -535,6 +535,30 @@ async fn owner_agrees(win: &Window, p: &Pad) -> bool {
     yes
 }
 
+/// The lock can only go when the keyring is open, and its password question can take two minutes: asked before anything is
+/// deleted. False: it stayed shut, or the app was unlocked meanwhile; nothing may be erased.
+async fn keyring_opens(win: &Window, p: &Pad) -> bool {
+    p.asking.set(true);
+    p.set_enabled(false);
+    p.bottom.set_sensitive(false);
+    p.set_message(t("Waiting for the keyring"), false);
+    p.waits.set(true);
+    let at = lock::locks();
+    let open = rt::run(lock::keyring_opens()).await;
+    p.waits.set(false);
+    p.asking.set(false);
+    p.bottom.set_sensitive(true);
+    p.set_enabled(lock::lockout_remaining() == 0);
+    if !crate::ui::cover::shown(win.widget()) || lock::locks() != at || !p.root.is_mapped() {
+        return false;
+    }
+    if !open {
+        p.set_message(t("This phone's keyring didn't answer, so the lock is still on. Try again."), true);
+        p.to_top();
+    }
+    open
+}
+
 /// "Forgot PIN?": the PIN can't be recovered, and skipping it would make the lock pointless, so
 /// what the lock protects goes: the history and positions, playlists and ReelCtrl's settings, and
 /// the lock is turned off. Your videos and music aren't touched.
@@ -546,7 +570,7 @@ fn forgot(win: &Window, pad: &Rc<Pad>) {
             let (w, pad) = (w2.clone(), pad.clone());
             rt::spawn_local(async move {
                 // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
-                if !owner_agrees(&w, &pad).await {
+                if !owner_agrees(&w, &pad).await || !keyring_opens(&w, &pad).await {
                     return;
                 }
                 if let Some(p) = crate::player::active() {
