@@ -4,6 +4,14 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.27 (2026-12-30)
+
+**Fixed: "Forgot PIN?" asks the keyring first.** When the phone's keyring stayed shut, what ReelCtrl keeps on the phone could already be erased although the app lock stayed on. Now nothing is erased until the keyring is open.
+
+**Better on narrow screens:** at a width of 360 points the names in the tab bar are shown whole.
+
+Checked on a PC with the phone's system and made-up data: "Forgot PIN?" with the phone's question refused, the keyring's question closed, not answered, and answered after 25 seconds, and with the PIN typed in the meantime; the pages on a screen of 360 points, in German and French, also with large text. The tab bar was tapped through at that size too. On a Fairphone 6: updated from the last version with an app PIN, a wrong and the right PIN, five starts. Not tried: a real finger on the screen.
+
 ## v1.0.26 (2026-12-30)
 
 **Better:** in Settings the switches have the same icons, in the same place, as the other rows.
