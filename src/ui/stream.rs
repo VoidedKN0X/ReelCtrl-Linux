@@ -39,6 +39,7 @@ fn play(win: &Window, url: &str) {
 pub fn page(win: &Window, prefill: Option<&str>) -> adw::NavigationPage {
     let col = column();
     let entry = gtk::Entry::builder().placeholder_text("https://…").input_purpose(gtk::InputPurpose::Url).hexpand(true).build();
+    crate::ui::hint::fits(&entry);
     if let Some(u) = prefill {
         entry.set_text(u);
     }

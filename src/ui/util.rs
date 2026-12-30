@@ -66,7 +66,8 @@ pub fn size(bytes: u64) -> String {
     }
     let s = if u == 0 || v >= 100.0 { format!("{v:.0}") } else if v >= 10.0 { format!("{v:.0}") } else { format!("{v:.1}") };
     let s = if lang() == "en" { s } else { s.replace('.', ",") };
-    format!("{s} {}", units[u])
+    // (A no-break space: the unit stays with its number.)
+    format!("{s}\u{a0}{}", units[u])
 }
 
 /// Today's date as yyyy-mm-dd (file names).

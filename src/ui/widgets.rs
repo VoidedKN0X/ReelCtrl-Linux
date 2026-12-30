@@ -137,10 +137,7 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
         r.set_subtitle_lines(0);
     }
     if let Some(n) = icon_name {
-        // GroupSwitch: the icon on its own (22), no tile.
-        let i = gtk::Image::from_icon_name(n);
-        i.add_css_class("switch-icon");
-        r.add_prefix(&i);
+        r.add_prefix(&row_tile(n));
     }
     r.connect_active_notify(move |r| {
         if r.widget_name() != "quiet" {
@@ -352,10 +349,19 @@ fn sheet_bar(title: &str) -> adw::HeaderBar {
     adw::HeaderBar::builder().title_widget(&l).build()
 }
 
+/// How wide a sheet asks to be: [most], or the window where that's narrower. (Its height is measured at this width: at 480
+/// on a phone the text took fewer lines than on the page, and the buttons stood on the edge of the screen.)
+pub fn sheet_width(parent: &impl IsA<gtk::Widget>, most: i32) -> i32 {
+    match parent.as_ref().root().map_or(0, |r| r.width()) {
+        w if w > 0 => w.min(most),
+        _ => most,
+    }
+}
+
 /// Picks one of [options] in a bottom sheet (ChoiceSheet); the current one has a check mark.
 pub fn choice_sheet<T: Clone + PartialEq + 'static>(parent: &impl IsA<gtk::Widget>, title: &str, options: Vec<(T, String)>, selected: Option<T>, on: impl Fn(T) + 'static) -> adw::Dialog {
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).margin_start(12).margin_end(12).margin_bottom(16).build();
-    let d = adw::Dialog::builder().content_width(480).title(title).build();
+    let d = adw::Dialog::builder().content_width(sheet_width(parent, 480)).title(title).build();
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&sheet_bar(title));
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(560).child(&list).build();
@@ -503,7 +509,7 @@ pub fn chips<T: Clone + PartialEq + 'static>(items: Vec<(T, String)>, selected: 
 
 /// A bottom sheet with a title and a scrolling body; returns the dialog and the body.
 pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str) -> (adw::Dialog, gtk::Box) {
-    let d = adw::Dialog::builder().title(title).content_width(480).build();
+    let d = adw::Dialog::builder().title(title).content_width(sheet_width(parent, 480)).build();
     let body = vbox(6);
     body.set_margin_start(16);
     body.set_margin_end(16);
@@ -552,6 +558,7 @@ pub fn sheet_label(text: &str) -> gtk::Label {
 pub fn ask_text(parent: &impl IsA<gtk::Widget>, title: &str, body: Option<&str>, initial: &str, placeholder: &str, ok: &str, on: impl Fn(String) + 'static) {
     let d = adw::AlertDialog::new(Some(title), body);
     let entry = gtk::Entry::builder().text(initial).placeholder_text(placeholder).activates_default(true).build();
+    crate::ui::hint::fits(&entry);
     d.set_extra_child(Some(&entry));
     d.add_responses(&[("cancel", t("Cancel")), ("ok", ok)]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
@@ -603,6 +610,7 @@ pub fn rebuild_on(owner: &impl IsA<gtk::Widget>, evs: &[crate::events::Event], b
 /// A search field that hides until its button is tapped.
 pub fn search_bar(on: impl Fn(String) + 'static) -> (gtk::SearchBar, gtk::SearchEntry) {
     let entry = gtk::SearchEntry::builder().placeholder_text(t("Search")).hexpand(true).build();
+    crate::ui::hint::fits(&entry);
     let bar = gtk::SearchBar::builder().child(&entry).css_classes(["ctrl-search"]).build();
     bar.connect_entry(&entry);
     entry.connect_search_changed(move |e| on(e.text().trim().to_string()));

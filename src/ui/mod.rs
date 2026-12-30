@@ -30,6 +30,7 @@ pub mod stream;
 pub mod util;
 pub mod title_slot;
 pub mod videos;
+pub mod hint;
 pub mod widgets;
 pub mod window;
 pub mod you;
