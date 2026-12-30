@@ -6,7 +6,7 @@ This file follows the release list in the app's AppStream metadata (`data/com.vk
 
 ## v1.0.26 (2026-12-30)
 
-in Settings the switches have the same icons, in the same place, as the other rows.
+**Better:** in Settings the switches have the same icons, in the same place, as the other rows.
 
 **Better with large text:** the words in empty text fields are shown whole, a file's size stays on one line with its unit, and short messages no longer break a word.
 
@@ -14,7 +14,7 @@ Checked on a PC with the phone's system and made-up data: a song from an address
 
 ## v1.0.25 (2026-12-30)
 
-a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and ReelCtrl opens by itself after the answer. Before, the page could stand still.
+**Fixed:** a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and ReelCtrl opens by itself after the answer. Before, the page could stand still.
 
 **Better with large text:** the names in the tab bar are shown whole.
 
@@ -38,17 +38,17 @@ Dragging a finger to the right over the film now seeks forward; only the way bac
 
 ## v1.0.22 (2026-12-29)
 
-The password in a stream's address (http://name:password@...) and keys in it were shown in "Recent streams", in "Information" and in the phone's media controls; they show as dots now. The address itself is still kept in the app's own files. The Videos page no longer keeps its old rows in memory each time you change the order. While you type, the text field stays in sight in a low window (the phone on its side, with the keyboard open), and there the tab bar steps aside; an empty page's text ends above the tab bar. Tested on a PC with the phone's system and made-up streams and music; the update from 1.0.21 with PIN unlock, the lists and "Recent streams" were also checked on a Fairphone 6.
+**Fixed:** The password in a stream's address (http://name:password@...) and keys in it were shown in "Recent streams", in "Information" and in the phone's media controls; they show as dots now. The address itself is still kept in the app's own files. The Videos page no longer keeps its old rows in memory each time you change the order. While you type, the text field stays in sight in a low window (the phone on its side, with the keyboard open), and there the tab bar steps aside; an empty page's text ends above the tab bar. Tested on a PC with the phone's system and made-up streams and music; the update from 1.0.21 with PIN unlock, the lists and "Recent streams" were also checked on a Fairphone 6.
 
 ## v1.0.21 (2026-12-28)
 
-The PIN of the app lock is kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, ReelCtrl says so and your old PIN keeps working. Your PIN also stays when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. With large text, questions such as "Move to the wastebasket" show their buttons whole, on two lines when needed.
+**Better:** The PIN of the app lock is kept more carefully. When the phone's storage is full or its keyring doesn't take a new PIN, ReelCtrl says so and your old PIN keeps working. Your PIN also stays when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. With large text, questions such as "Move to the wastebasket" show their buttons whole, on two lines when needed.
 
 Found by testing on a PC with the phone's system, and checked there: a full storage, the change of keyring service, "Forgot PIN?", 100 starts in a row, and the questions at twice the text size in German and French. Checked on a Fairphone 6 with made-up videos: the update from 1.0.20 with an app PIN and a stand-in for the fingerprint reader, a wrong PIN, and changing the PIN. Not tried: a real finger.
 
 ## v1.0.20 (2026-12-27)
 
-Artists, albums and genres on the Audio page: a picture now loads when you get near it, instead of all of them at once. (Seen on a Fairphone 6 with made-up music: 150 artists and albums and 40 genres, to the end of each list.)
+**Changed:** Artists, albums and genres on the Audio page: a picture now loads when you get near it, instead of all of them at once. (Seen on a Fairphone 6 with made-up music: 150 artists and albums and 40 genres, to the end of each list.)
 
 ## v1.0.19 (2026-12-27)
 
@@ -69,15 +69,15 @@ Tried on a Fairphone 6 with made-up videos and music and a stand-in fingerprint 
 
 ## v1.0.17 (2026-12-26)
 
-ReelCtrl now says so when something can't be saved, for example because the phone's storage is full, and no longer says "History cleared" or "Saved as" when it wasn't. Turning on fingerprint unlock asks for your PIN first. With "Save playback diagnostics" on, the log now also keeps the last lines of the video decoder when a video fails or gets stuck, without file names or addresses; off, nothing is collected. Tried on the phone with test videos: a setting that couldn't be saved, playing and jumping with the diagnostics on, going on where you left off, and the update from 1.0.16 with a PIN. A decoder that really fails, and clearing the history or saving a playlist on a full phone, were not tried on the phone. The fingerprint part was tried with a stand-in reader, not with a real finger.
+**Fixed:** ReelCtrl now says so when something can't be saved, for example because the phone's storage is full, and no longer says "History cleared" or "Saved as" when it wasn't. Turning on fingerprint unlock asks for your PIN first. With "Save playback diagnostics" on, the log now also keeps the last lines of the video decoder when a video fails or gets stuck, without file names or addresses; off, nothing is collected. Tried on the phone with test videos: a setting that couldn't be saved, playing and jumping with the diagnostics on, going on where you left off, and the update from 1.0.16 with a PIN. A decoder that really fails, and clearing the history or saving a playlist on a full phone, were not tried on the phone. The fingerprint part was tried with a stand-in reader, not with a real finger.
 
 ## v1.0.16 (2026-12-26)
 
-Separate .ass and .ssa subtitle files show their lines. They could be chosen before, but nothing appeared (seen with an .ass file). The words and their times are shown, lines that overlap one below the other; styles, positions and drawings are left out. Seen on a phone from the start of a film, after dragging the bar, after resuming, after switching subtitles off and on, and with a 16 MB file of 100,000 lines (larger files aren't read). Files in UTF-8, UTF-16 and Windows-1252 are read; other old encodings, and the last two on a phone, were not tried. **Fixed:** After a jump, the lines of a separate subtitle file could come too late or too early by the whole jump, until the next one (seen once by eye; a script on a phone found it after 6 of 68 single or paired jumps with 1.0.15 and an .srt file, and never in 307 jumps with this version, .srt and .ass). If a jump of the subtitle file ever takes longer than two seconds, no lines are shown until the next one (only seen in an automatic test). When the phone's video decoder fails, ReelCtrl goes on with that video in software, as before; now the next video uses the hardware again, instead of staying in software until the player was closed. (Once in these jumps the decoder did stop, and ReelCtrl went on by itself with the right lines; it isn't known whether the jumps caused it: once in 489 jumps with the new code, never in 220 with the old.)
+**New:** Separate .ass and .ssa subtitle files show their lines. They could be chosen before, but nothing appeared (seen with an .ass file). The words and their times are shown, lines that overlap one below the other; styles, positions and drawings are left out. Seen on a phone from the start of a film, after dragging the bar, after resuming, after switching subtitles off and on, and with a 16 MB file of 100,000 lines (larger files aren't read). Files in UTF-8, UTF-16 and Windows-1252 are read; other old encodings, and the last two on a phone, were not tried. **Fixed:** After a jump, the lines of a separate subtitle file could come too late or too early by the whole jump, until the next one (seen once by eye; a script on a phone found it after 6 of 68 single or paired jumps with 1.0.15 and an .srt file, and never in 307 jumps with this version, .srt and .ass). If a jump of the subtitle file ever takes longer than two seconds, no lines are shown until the next one (only seen in an automatic test). When the phone's video decoder fails, ReelCtrl goes on with that video in software, as before; now the next video uses the hardware again, instead of staying in software until the player was closed. (Once in these jumps the decoder did stop, and ReelCtrl went on by itself with the right lines; it isn't known whether the jumps caused it: once in 489 jumps with the new code, never in 220 with the old.)
 
 ## v1.0.15 (2026-12-26)
 
-After dragging the bar, a film or song goes to where you let go. A film used to stop at a place earlier along the drag, while the bar and the time stood still at the end of it. A quick double tap on forward no longer stops the picture: in a 1080p film it stood still for about 12 seconds before it started again. Subtitles from a separate .srt file are on time when a film resumes further in; they used to come as late as the place it started from. In a film with subtitles of its own, choosing the separate file shows that file's lines, not the film's. Choosing another sound track while a film is paused and then jumping no longer stops it for about 12 seconds with a black picture, and your choice is kept. A video now pauses when the app lock or another app covers it; before, it kept playing behind the lock, where nothing of it was shown or saved (with "Keep playing in the background" on it goes on, as before). A damaged settings, playlist or history file is kept under another name and you are told once; it used to be treated as empty. If the app lock can't be read, the app asks for the lock first. A sound service that doesn't answer no longer freezes the app. The lock covers the whole window, open dialogs too, and opening a menu no longer counts as leaving. The PIN keys stay where they are when a message appears. Buttons and PIN keys give a short vibration, if your phone's feedback settings allow it. If a jump in a film never ends, the film is opened again at the wanted place with its sound track, subtitle and speed (tried with a test command only). Known: separate .ass and .ssa subtitle files can be chosen, but their lines aren't shown (seen with an .ass file, in 1.0.13 too). Subtitle lines inside an .mkv film that already started before the place you resume at appear from the next line on. Not tried: 4K films, and online streams with subtitles of their own plus a separate file.
+**Fixed:** After dragging the bar, a film or song goes to where you let go. A film used to stop at a place earlier along the drag, while the bar and the time stood still at the end of it. A quick double tap on forward no longer stops the picture: in a 1080p film it stood still for about 12 seconds before it started again. Subtitles from a separate .srt file are on time when a film resumes further in; they used to come as late as the place it started from. In a film with subtitles of its own, choosing the separate file shows that file's lines, not the film's. Choosing another sound track while a film is paused and then jumping no longer stops it for about 12 seconds with a black picture, and your choice is kept. A video now pauses when the app lock or another app covers it; before, it kept playing behind the lock, where nothing of it was shown or saved (with "Keep playing in the background" on it goes on, as before). A damaged settings, playlist or history file is kept under another name and you are told once; it used to be treated as empty. If the app lock can't be read, the app asks for the lock first. A sound service that doesn't answer no longer freezes the app. The lock covers the whole window, open dialogs too, and opening a menu no longer counts as leaving. The PIN keys stay where they are when a message appears. Buttons and PIN keys give a short vibration, if your phone's feedback settings allow it. If a jump in a film never ends, the film is opened again at the wanted place with its sound track, subtitle and speed (tried with a test command only). Known: separate .ass and .ssa subtitle files can be chosen, but their lines aren't shown (seen with an .ass file, in 1.0.13 too). Subtitle lines inside an .mkv film that already started before the place you resume at appear from the next line on. Not tried: 4K films, and online streams with subtitles of their own plus a separate file.
 
 ## v1.0.13 (2026-12-24)
 
@@ -88,7 +88,7 @@ Fixed: the wait after wrong PINs goes on while the app is closed, and doesn't st
 
 ## v1.0.12 (2026-12-24)
 
-save the playback log to a file, to attach to a bug report (Settings, with "Save playback diagnostics" on). Turning that switch off now deletes the log.
+**New:** save the playback log to a file, to attach to a bug report (Settings, with "Save playback diagnostics" on). Turning that switch off now deletes the log.
 
 ## v1.0.11 (2026-12-23)
 
@@ -100,7 +100,7 @@ Forgot the PIN: your history, positions and playlists are deleted before the loc
 
 ## v1.0.9 (2026-12-22)
 
-Internet radio and other streams go by their own name: the song and station show while playing, and Recent streams and History remember the station instead of a piece of its address. A radio address opens the Now playing page instead of a black video page.
+**New:** Internet radio and other streams go by their own name: the song and station show while playing, and Recent streams and History remember the station instead of a piece of its address. A radio address opens the Now playing page instead of a black video page.
 
 ## v1.0.8 (2026-12-22)
 
