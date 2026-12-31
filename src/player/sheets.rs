@@ -364,8 +364,14 @@ pub fn options_sheet(p: &Rc<Player>) {
             let Some(w) = parent() else { return };
             let now = pw.upgrade().map(|p| duration(p.state().position_ms)).unwrap_or_default();
             ask_text(&w, t("Jump to time"), Some(t("Hours, minutes and seconds, like 1:05:30 or 12:00")), &now, "0:00", t("Jump"), move |v| {
-                if let (Some(p), Some(ms)) = (pw.upgrade(), parse_time(&v)) {
-                    p.seek_to(ms);
+                match (pw.upgrade(), parse_time(&v)) {
+                    (Some(p), Some(ms)) => p.seek_to(ms),
+                    (Some(_), None) => {
+                        if let Some(w) = Window::current() {
+                            w.toast(t("Hours, minutes and seconds, like 1:05:30 or 12:00"));
+                        }
+                    }
+                    _ => {}
                 }
             });
         }));
@@ -477,6 +483,10 @@ pub fn parse_time(s: &str) -> Option<i64> {
     }
     let mut total = 0i64;
     for p in &parts {
+        // (Rust also reads "-5" and "+5" as numbers.)
+        if !p.trim().bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
         total = total.checked_mul(60)?.checked_add(p.trim().parse::<i64>().ok()?)?;
     }
     total.checked_mul(1000)
@@ -703,6 +713,8 @@ mod tests {
         assert_eq!(super::parse_time("1:05:30"), Some(3_930_000));
         assert_eq!(super::parse_time("12:00"), Some(720_000));
         assert_eq!(super::parse_time("90"), Some(90_000));
-        assert_eq!(super::parse_time("x"), None);
+        for wrong in ["x", "-5", "1:-5", "+5", "", "1::2", "1:2:3:4"] {
+            assert_eq!(super::parse_time(wrong), None, "{wrong}");
+        }
     }
 }
