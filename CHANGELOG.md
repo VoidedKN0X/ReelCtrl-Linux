@@ -4,6 +4,15 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.28 (2026-12-31)
+
+**Fixed:** **Jumping in films the phone's video decoder can't jump in.** In some films a jump to another place gave an error or left the picture standing: VP9 films, 4K films in HEVC, and many small H.264 films from the web. ReelCtrl now starts such a film again at the new place, which takes a moment longer and plays on.
+
+- "Jump to time" says so when what you typed is no time. Before, it did nothing.
+- The app could, rarely, close by itself while a window to choose or save a file closed (a fault in GTK). It no longer does.
+
+Tested on a Fairphone 6: a VP9 film, a 4K film in HEVC and a small H.264 film, each with four jumps forward and back, all played on; the update from 1.0.27 with a PIN, a wrong and the right PIN, and locking again. On a PC with the phone's system: every setting changed and kept after ending the app, a queue saved as a playlist and written as an M3U file, the log saved, "Jump to time" with a right and a wrong time in the music and the film player.
+
 ## v1.0.27 (2026-12-30)
 
 **Fixed: "Forgot PIN?" asks the keyring first.** When the phone's keyring stayed shut, what ReelCtrl keeps on the phone could already be erased although the app lock stayed on. Now nothing is erased until the keyring is open.
