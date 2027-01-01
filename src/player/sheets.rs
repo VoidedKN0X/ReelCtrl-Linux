@@ -56,7 +56,7 @@ fn track_label(tr: &super::engine::TrackInfo, n: usize) -> (String, Option<Strin
 }
 
 fn delay_text(ms: i64, what_later: &'static str, what_earlier: &'static str) -> String {
-    let secs = |ms: i64| format!("{:.1}", ms as f64 / 1000.0);
+    let secs = |ms: i64| crate::ui::util::decimal(&format!("{:.1}", ms as f64 / 1000.0));
     if ms == 0 {
         t("In step with the picture").into()
     } else if ms > 0 {
@@ -651,7 +651,7 @@ pub fn equalizer_page(_win: &Window) -> adw::NavigationPage {
     preamp.set_draw_value(true);
     preamp.set_value_pos(gtk::PositionType::Right);
     preamp.add_mark(0.0, gtk::PositionType::Bottom, None);
-    preamp.set_format_value_func(|_, v| format!("{v:+.1} dB"));
+    preamp.set_format_value_func(|_, v| crate::ui::util::decimal(&format!("{v:+.1} dB")));
     preamp.connect_value_changed(|sc| {
         let v = sc.value();
         settings::update(|s| s.eq_preamp = v);

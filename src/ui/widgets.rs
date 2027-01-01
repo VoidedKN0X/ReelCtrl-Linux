@@ -564,6 +564,14 @@ pub fn ask_text(parent: &impl IsA<gtk::Widget>, title: &str, body: Option<&str>,
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
     d.set_default_response(Some("ok"));
     d.set_close_response("cancel");
+    // (Without a text there is nothing to go on with: the window closed then without a word.)
+    d.set_response_enabled("ok", !initial.trim().is_empty());
+    let weak = d.downgrade();
+    entry.connect_changed(move |e| {
+        if let Some(d) = weak.upgrade() {
+            d.set_response_enabled("ok", !e.text().trim().is_empty());
+        }
+    });
     let e2 = entry.clone();
     d.connect_response(None, move |_, r| {
         let v = e2.text().trim().to_string();
