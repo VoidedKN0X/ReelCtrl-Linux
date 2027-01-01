@@ -4,6 +4,17 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.29 (2027-01-01)
+
+**Fixed:** **A playlist or network place without a name can't be saved by mistake.** With an empty field the window closed without a word and nothing was saved. Now the button waits until there is a text.
+
+- The sound settings write 1,5 dB and 0,5 s with a comma in Dutch, French and German.
+- Long German words break where a syllable ends.
+- A file read at the very moment it is saved for the first time no longer counts as damaged.
+
+
+Tested on a PC in the phone's system (PIN after a damaged and a missing lock file, locked starts from cold, all pages in German with larger text, a queue saved as a playlist with and without a name). On a Fairphone 6: the update from 1.0.28 with a PIN, a wrong and the right one, locked again when covered. Not tried: the name window of a network place itself.
+
 ## v1.0.28 (2026-12-31)
 
 **Fixed:** **Jumping in films the phone's video decoder can't jump in.** In some films a jump to another place gave an error or left the picture standing: VP9 films, 4K films in HEVC, and many small H.264 films from the web. ReelCtrl now starts such a film again at the new place, which takes a moment longer and plays on.
