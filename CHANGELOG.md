@@ -4,6 +4,14 @@ What changed in each release of ReelCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ReelCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.30 (2027-01-02)
+
+**Fixed:** scrolling with a finger that began on a slider no longer changes it on the way: the preamp in the equalizer and the place on the "now playing" page.
+
+**Improved:** With the phone on its side and the keyboard open, a long title takes one line instead of two, and the field you type in stays in sight in a few more cases.
+
+**Under the hood:** the libraries for the connection to the keyring are up to date.
+
 ## v1.0.29 (2027-01-01)
 
 **Fixed:** **A playlist or network place without a name can't be saved by mistake.** With an empty field the window closed without a word and nothing was saved. Now the button waits until there is a text.

@@ -92,6 +92,55 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.30" date="2027-01-02">
+      <description>
+        <p>Scrolling with a finger that began on a slider no longer changes it on the way: the preamp in the equalizer and the place on the "now playing" page.</p>
+        <p>With the phone on its side and the keyboard open, a long title takes one line instead of two, and the field you type in stays in sight in a few more cases.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.30</url>
+    </release>
+    <release version="1.0.29" date="2027-01-01">
+      <description>
+        <p>A playlist or network place without a name can't be saved by mistake. With an empty field the window closed without a word and nothing was saved. Now the button waits until there is a text.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.29</url>
+    </release>
+    <release version="1.0.28" date="2026-12-31">
+      <description>
+        <p>Jumping in films the phone's video decoder can't jump in. In some films a jump to another place gave an error or left the picture standing: VP9 films, 4K films in HEVC, and many small H.264 films from the web. ReelCtrl now starts such a film again at the new place, which takes a moment longer and plays on.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.28</url>
+    </release>
+    <release version="1.0.27" date="2026-12-30">
+      <description>
+        <p>When the phone's keyring stayed shut, what ReelCtrl keeps on the phone could already be erased although the app lock stayed on. Now nothing is erased until the keyring is open.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.27</url>
+    </release>
+    <release version="1.0.26" date="2026-12-30">
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.26</url>
+    </release>
+    <release version="1.0.25" date="2026-12-30">
+      <description>
+        <p>A PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and ReelCtrl opens by itself after the answer. Before, the page could stand still.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.25</url>
+    </release>
+    <release version="1.0.24" date="2026-12-30">
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.24</url>
+    </release>
+    <release version="1.0.23" date="2026-12-29">
+      <description>
+        <p>Dragging a finger to the right over the film now seeks forward; only the way back worked. With the controls locked, a swipe or the Escape key no longer leaves the film, and "Controls locked" is shown instead. A second finger that comes later during a drag now only changes the picture's size and no longer makes the film jump. The film strip in the app icon no longer runs into one of the reel's holes.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.23</url>
+    </release>
+    <release version="1.0.22" date="2026-12-29">
+      <description>
+        <p>The password in a stream's address (name:password@...) and keys in it were shown in "Recent streams", in "Information" and in the phone's media controls; they show as dots now. The address itself is still kept in the app's own files. The Videos page no longer keeps its old rows in memory each time you change the order. While you type, the text field stays in sight in a low window (the phone on its side, with the keyboard open), and there the tab bar steps aside; an empty page's text ends above the tab bar. Tested on a PC with the phone's system and made-up streams and music; the update from 1.0.21 with PIN unlock, the lists and "Recent streams" were also checked on a Fairphone 6.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.22</url>
+    </release>
     <release version="1.0.21" date="2026-12-28">
       <url type="details">https://github.com/VoidedKN0X/ReelCtrl-Linux/releases/tag/v1.0.21</url>
     </release>
