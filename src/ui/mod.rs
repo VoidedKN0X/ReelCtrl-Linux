@@ -5,6 +5,7 @@ pub mod calm;
 pub mod inview;
 pub mod pinch;
 pub mod room;
+pub mod slider;
 pub mod unreadable;
 pub mod fit;
 #[allow(dead_code)]

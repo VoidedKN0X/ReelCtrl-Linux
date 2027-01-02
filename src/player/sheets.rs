@@ -652,8 +652,7 @@ pub fn equalizer_page(_win: &Window) -> adw::NavigationPage {
     preamp.set_value_pos(gtk::PositionType::Right);
     preamp.add_mark(0.0, gtk::PositionType::Bottom, None);
     preamp.set_format_value_func(|_, v| crate::ui::util::decimal(&format!("{v:+.1} dB")));
-    preamp.connect_value_changed(|sc| {
-        let v = sc.value();
+    crate::ui::slider::sends(&preamp, |v| {
         settings::update(|s| s.eq_preamp = v);
         apply_eq();
     });
@@ -667,6 +666,8 @@ pub fn equalizer_page(_win: &Window) -> adw::NavigationPage {
         sc.set_value(s.eq_bands.get(i).copied().unwrap_or(0.0));
         sc.set_size_request(-1, 200);
         sc.set_draw_value(false);
+        // (Up and down is this slider's own way; only the wheel passes it by.)
+        crate::ui::slider::no_wheel(&sc);
         sc.add_mark(0.0, gtk::PositionType::Left, None);
         let val = gtk::Label::builder().label(format!("{:+.0}", sc.value())).css_classes(["mono", "caption"]).build();
         let upd = updating.clone();

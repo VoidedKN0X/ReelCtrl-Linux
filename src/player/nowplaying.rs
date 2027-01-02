@@ -181,22 +181,18 @@ pub fn open_now_playing(win: &Window) {
     let sleep = gtk::Label::builder().css_classes(["mono", "dim-label"]).visible(false).margin_top(6).build();
     col.append(&sleep);
 
-    let updating = Rc::new(std::cell::Cell::new(false));
     let scrub: Rc<std::cell::Cell<Option<i64>>> = Rc::new(std::cell::Cell::new(None));
-    {
-        let (u, s) = (updating.clone(), scrub.clone());
-        seek.connect_value_changed(move |sc| {
-            if !u.get() {
-                s.set(Some(sc.value() as i64));
-            }
-        });
+    let down = {
+        let s = scrub.clone();
+        let down = crate::ui::slider::sends(&seek, move |v| s.set(Some(v as i64)));
         let scrub = scrub.clone();
         super::bar::when_let_go(&seek, move || {
             if let (Some(p), Some(ms)) = (super::active(), scrub.take()) {
                 p.seek_to(ms);
             }
         });
-    }
+        down
+    };
     let fill = {
         let (title, sub, seek, pos, rem, play, shuffle, repeat, next, video, sleep) = (title.clone(), sub.clone(), seek.clone(), pos.clone(), rem.clone(), play.clone(), shuffle.clone(), repeat.clone(), next.clone(), video.clone(), sleep.clone());
         move || {
@@ -223,11 +219,9 @@ pub fn open_now_playing(win: &Window) {
             let shown = scrub.get().unwrap_or(st.position_ms);
             pos.set_label(&duration(shown));
             rem.set_label(&if dur > 0 { format!("−{}", duration((dur - shown).max(0))) } else { t("Live").to_string() });
-            if scrub.get().is_none() {
-                updating.set(true);
+            if scrub.get().is_none() && !down.get() {
                 seek.set_range(0.0, dur.max(1) as f64);
                 seek.set_value(st.position_ms as f64);
-                updating.set(false);
             }
             seek.set_sensitive(dur > 0);
             play.set_icon_name(play_icon(st.play_when_ready && !st.ended));
